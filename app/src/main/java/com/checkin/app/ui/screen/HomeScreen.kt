@@ -1,0 +1,144 @@
+package com.checkin.app.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.checkin.app.ui.component.ActivityRings
+import com.checkin.app.ui.component.TaskCard
+import com.checkin.app.ui.component.TopDateBar
+import com.checkin.app.ui.theme.AppColors
+import com.checkin.app.ui.viewmodel.HomeViewModel
+import com.checkin.app.data.model.TaskCategory
+import java.time.LocalDate
+
+/**
+ * 主页界面
+ * 显示今日任务和打卡进度
+ */
+@Composable
+fun HomeScreen(
+    viewModel: HomeViewModel = hiltViewModel()
+) {
+    val todayTasks by viewModel.todayTasks.collectAsState()
+    val todayRecords by viewModel.todayRecords.collectAsState()
+    val completionRate by viewModel.completionRate.collectAsState()
+    val greeting by viewModel.greeting.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(
+                        AppColors.BackgroundStart,
+                        AppColors.BackgroundEnd
+                    )
+                )
+            )
+    ) {
+        // 顶部日期栏
+        TopDateBar(
+            date = LocalDate.now(),
+            greeting = greeting
+        )
+
+        // 活动圆环
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            ActivityRings(
+                strengthProgress = viewModel.calculateStrengthProgress(),
+                runProgress = viewModel.calculateRunProgress(),
+                absProgress = viewModel.calculateAbsProgress(),
+                overallProgress = completionRate
+            )
+        }
+
+        // 任务列表
+        if (todayTasks.isEmpty()) {
+            // 空状态
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "📋",
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "今日暂无任务",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = AppColors.TextSecondary
+                    )
+                    Text(
+                        text = "请先创建训练模板",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextSecondary
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+            ) {
+                items(todayTasks) { task ->
+                    val record = todayRecords[task.id]
+                    val accentColor = when (task.category) {
+                        TaskCategory.STRENGTH -> AppColors.RingPrimary
+                        TaskCategory.RUNNING -> AppColors.RingSecondary
+                        TaskCategory.CORE -> AppColors.RingTertiary
+                        TaskCategory.OTHER -> AppColors.TextSecondary
+                    }
+
+                    TaskCard(
+                        task = task,
+                        record = record,
+                        accentColor = accentColor,
+                        onCheckIn = { value, isCompleted ->
+                            viewModel.checkIn(task.id, value, isCompleted)
+                        }
+                    )
+                }
+            }
+        }
+
+        // 底部完成率
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(0.1f),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "今日完成 ${(completionRate * 100).toInt()}%",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppColors.TextSecondary
+            )
+        }
+    }
+}

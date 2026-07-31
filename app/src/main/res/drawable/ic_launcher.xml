@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 背景 -->
+    <path
+        android:fillColor="#00D4AA"
+        android:pathData="M0,0h48v48H0z"/>
+    <!-- 打卡勾号 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14,24 L20,30 L34,16"
+        android:strokeWidth="3"
+        android:strokeColor="#FFFFFF"/>
+</vector>

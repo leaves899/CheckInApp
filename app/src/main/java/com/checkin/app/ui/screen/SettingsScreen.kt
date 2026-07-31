@@ -1,0 +1,283 @@
+package com.checkin.app.ui.screen
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.checkin.app.ui.theme.AppColors
+import com.checkin.app.ui.viewmodel.SettingsViewModel
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/** 设置界面。 */
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val morningEnabled by viewModel.morningReminderEnabled.collectAsState()
+    val eveningEnabled by viewModel.eveningReminderEnabled.collectAsState()
+    val morningTime by viewModel.morningTime.collectAsState()
+    val eveningTime by viewModel.eveningTime.collectAsState()
+    val darkModeEnabled by viewModel.darkModeEnabled.collectAsState()
+    val message by viewModel.message.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var pendingImportUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { viewModel.exportBackup(it, resolver) }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> pendingImportUri = uri }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    fun setReminderEnabled(enabled: Boolean, update: (Boolean) -> Unit) {
+        update(enabled)
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(message) {
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(AppColors.BackgroundStart, AppColors.BackgroundEnd)
+                    )
+                )
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                text = "⚙️ 设置",
+                style = MaterialTheme.typography.headlineMedium,
+                color = AppColors.TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("提醒设置", style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            SettingsSwitchItem(
+                title = "🌅 早上提醒",
+                subtitle = "每天 $morningTime 提醒今日训练",
+                checked = morningEnabled,
+                onCheckedChange = { setReminderEnabled(it, viewModel::toggleMorningReminder) }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsButtonItem(
+                title = "早上提醒时间",
+                subtitle = morningTime,
+                onClick = { showTimePicker(context, morningTime, viewModel::setMorningTime) }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsSwitchItem(
+                title = "🌙 晚上提醒",
+                subtitle = "每天 $eveningTime 检查完成情况",
+                checked = eveningEnabled,
+                onCheckedChange = { setReminderEnabled(it, viewModel::toggleEveningReminder) }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsButtonItem(
+                title = "晚上提醒时间",
+                subtitle = eveningTime,
+                onClick = { showTimePicker(context, eveningTime, viewModel::setEveningTime) }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("外观设置", style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
+            Spacer(modifier = Modifier.height(12.dp))
+            SettingsSwitchItem(
+                title = "🌌 深色模式",
+                subtitle = "使用深色主题",
+                checked = darkModeEnabled,
+                onCheckedChange = viewModel::toggleDarkMode
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("数据管理", style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
+            Spacer(modifier = Modifier.height(12.dp))
+            SettingsButtonItem(
+                title = "💾 数据备份",
+                subtitle = "导出模板、任务、打卡记录和设置",
+                onClick = {
+                    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                    exportLauncher.launch("checkin-backup-$stamp.json")
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsButtonItem(
+                title = "📂 数据恢复",
+                subtitle = "校验后整体替换当前本地数据",
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/json")) }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Text("关于", style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = AppColors.CardBackground)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("打卡助手", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+                    Text("版本 1.1.0", style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+                }
+            }
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+
+    pendingImportUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingImportUri = null },
+            title = { Text("确认恢复数据") },
+            text = { Text("恢复会整体替换当前本地数据。建议先导出当前备份，确定继续吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingImportUri = null
+                    viewModel.importBackup(uri, resolver)
+                }) { Text("确认恢复") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImportUri = null }) { Text("取消") }
+            }
+        )
+    }
+}
+
+private fun showTimePicker(
+    context: android.content.Context,
+    currentTime: String,
+    onSelected: (String) -> Unit
+) {
+    val parts = currentTime.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull() ?: 8
+    val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    TimePickerDialog(
+        context,
+        { _, selectedHour, selectedMinute ->
+            onSelected("%02d:%02d".format(Locale.US, selectedHour, selectedMinute))
+        },
+        hour,
+        minute,
+        true
+    ).show()
+}
+
+@Composable
+fun SettingsSwitchItem(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = AppColors.CardBackground)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = AppColors.RingPrimary,
+                    checkedTrackColor = AppColors.RingPrimary.copy(alpha = 0.3f)
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsButtonItem(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = AppColors.CardBackground)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+        }
+    }
+}

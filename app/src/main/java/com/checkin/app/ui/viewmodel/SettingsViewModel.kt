@@ -1,0 +1,195 @@
+package com.checkin.app.ui.viewmodel
+
+import android.content.Context
+import android.content.ContentResolver
+import android.net.Uri
+import android.content.res.Configuration
+import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.checkin.app.data.backup.BackupService
+import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.data.model.ReminderSetting
+import com.checkin.app.domain.reminder.ReminderScheduler
+import com.checkin.app.viewmodel.DARK_MODE_KEY
+import com.checkin.app.viewmodel.settingsDataStore
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** 设置视图模型，管理提醒、外观和本地数据操作状态。 */
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val reminderSettingDao: ReminderSettingDao,
+    private val reminderScheduler: ReminderScheduler,
+    private val backupService: BackupService,
+    @ApplicationContext private val context: Context
+) : ViewModel() {
+
+    private val _morningReminderEnabled = MutableStateFlow(true)
+    val morningReminderEnabled: StateFlow<Boolean> = _morningReminderEnabled.asStateFlow()
+
+    private val _eveningReminderEnabled = MutableStateFlow(true)
+    val eveningReminderEnabled: StateFlow<Boolean> = _eveningReminderEnabled.asStateFlow()
+
+    private val _morningTime = MutableStateFlow("08:00")
+    val morningTime: StateFlow<String> = _morningTime.asStateFlow()
+
+    private val _eveningTime = MutableStateFlow("21:00")
+    val eveningTime: StateFlow<String> = _eveningTime.asStateFlow()
+
+    private val isSystemDark: Boolean = run {
+        val nightModeFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        nightModeFlags == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private val _darkModeEnabled = MutableStateFlow(isSystemDark)
+    val darkModeEnabled: StateFlow<Boolean> = _darkModeEnabled.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    init {
+        loadSettings()
+    }
+
+    private fun loadSettings() {
+        viewModelScope.launch {
+            val setting = reminderSettingDao.getReminderSettingOnce()
+            if (setting != null) {
+                _morningReminderEnabled.value = setting.morningEnabled
+                _eveningReminderEnabled.value = setting.eveningEnabled
+                _morningTime.value = setting.morningTime
+                _eveningTime.value = setting.eveningTime
+                reminderScheduler.scheduleDailyReminders(
+                    morningEnabled = setting.morningEnabled,
+                    morningTime = setting.morningTime,
+                    eveningEnabled = setting.eveningEnabled,
+                    eveningTime = setting.eveningTime
+                )
+            }
+
+            try {
+                val prefs = context.settingsDataStore.data.first()
+                _darkModeEnabled.value = prefs[DARK_MODE_KEY] ?: isSystemDark
+            } catch (_: Exception) {
+                _darkModeEnabled.value = isSystemDark
+            }
+        }
+    }
+
+    fun toggleMorningReminder(enabled: Boolean) {
+        _morningReminderEnabled.value = enabled
+        persistReminderSetting()
+    }
+
+    fun toggleEveningReminder(enabled: Boolean) {
+        _eveningReminderEnabled.value = enabled
+        persistReminderSetting()
+    }
+
+    fun setMorningTime(time: String) {
+        _morningTime.value = time
+        persistReminderSetting()
+    }
+
+    fun setEveningTime(time: String) {
+        _eveningTime.value = time
+        persistReminderSetting()
+    }
+
+    private fun persistReminderSetting() {
+        viewModelScope.launch {
+            try {
+                val morningEnabled = _morningReminderEnabled.value
+                val eveningEnabled = _eveningReminderEnabled.value
+                reminderSettingDao.insert(
+                    ReminderSetting(
+                        morningTime = _morningTime.value,
+                        eveningTime = _eveningTime.value,
+                        isEnabled = morningEnabled || eveningEnabled,
+                        morningEnabled = morningEnabled,
+                        eveningEnabled = eveningEnabled
+                    )
+                )
+                reminderScheduler.scheduleDailyReminders(
+                    morningEnabled = morningEnabled,
+                    morningTime = _morningTime.value,
+                    eveningEnabled = eveningEnabled,
+                    eveningTime = _eveningTime.value
+                )
+            } catch (e: Exception) {
+                _message.value = "提醒设置保存失败: ${e.message}"
+            }
+        }
+    }
+
+    fun toggleDarkMode(enabled: Boolean) {
+        _darkModeEnabled.value = enabled
+        viewModelScope.launch {
+            context.settingsDataStore.edit { prefs -> prefs[DARK_MODE_KEY] = enabled }
+        }
+    }
+
+    fun showMessage(message: String) {
+        _message.value = message
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun exportBackup(uri: Uri, resolver: ContentResolver) {
+        viewModelScope.launch {
+            try {
+                val json = withContext(Dispatchers.IO) { backupService.exportJson() }
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { output ->
+                        output.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("无法打开备份文件")
+                }
+                _message.value = "数据备份已导出"
+            } catch (e: Exception) {
+                _message.value = "数据备份失败: ${e.message}"
+            }
+        }
+    }
+
+    fun importBackup(uri: Uri, resolver: ContentResolver) {
+        viewModelScope.launch {
+            try {
+                val json = withContext(Dispatchers.IO) {
+                    resolver.openInputStream(uri)?.use { input ->
+                        input.readBytes().toString(Charsets.UTF_8)
+                    } ?: error("无法打开备份文件")
+                }
+                withContext(Dispatchers.IO) { backupService.importJson(json) }
+                val setting = reminderSettingDao.getReminderSettingOnce()
+                if (setting != null) {
+                    _morningReminderEnabled.value = setting.morningEnabled
+                    _eveningReminderEnabled.value = setting.eveningEnabled
+                    _morningTime.value = setting.morningTime
+                    _eveningTime.value = setting.eveningTime
+                    reminderScheduler.scheduleDailyReminders(
+                        setting.morningEnabled,
+                        setting.morningTime,
+                        setting.eveningEnabled,
+                        setting.eveningTime
+                    )
+                } else {
+                    reminderScheduler.cancelAllReminders()
+                }
+                _message.value = "数据恢复成功，重新进入首页即可看到恢复后的计划"
+            } catch (e: Exception) {
+                _message.value = "数据恢复失败: ${e.message}"
+            }
+        }
+    }
+}

@@ -1,0 +1,215 @@
+package com.checkin.app.ui.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Card
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.ui.theme.AppColors
+import com.checkin.app.ui.viewmodel.TemplateViewModel
+
+/**
+ * 模板界面
+ * 显示和管理训练计划模板
+ *
+ * @param onCreateNew 点击新建按钮的回调
+ * @param onEditTemplate 点击模板卡片进行编辑的回调
+ * @param viewModel 模板ViewModel
+ */
+@Composable
+fun TemplateScreen(
+    onCreateNew: () -> Unit = {},
+    onEditTemplate: (Long) -> Unit = {},
+    viewModel: TemplateViewModel = hiltViewModel()
+) {
+    // 初始化时加载模板列表
+    LaunchedEffect(Unit) {
+        viewModel.loadTemplates()
+    }
+
+    val templates by viewModel.templates.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(
+                        AppColors.BackgroundStart,
+                        AppColors.BackgroundEnd
+                    )
+                )
+            )
+            .padding(20.dp)
+    ) {
+        // 标题栏
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "📋 模板",
+                style = MaterialTheme.typography.headlineMedium,
+                color = AppColors.TextPrimary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+
+            // 新建按钮
+            IconButton(onClick = onCreateNew) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "新建模板",
+                    tint = AppColors.RingPrimary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // 模板列表
+        if (templates.isEmpty()) {
+            // 空状态
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "📝",
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "暂无模板",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = AppColors.TextSecondary
+                    )
+                    Text(
+                        text = "点击右上角 + 创建新模板",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { viewModel.restoreDefaultTemplates() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.RingPrimary
+                        )
+                    ) {
+                        Text(text = "恢复默认模板")
+                    }
+                }
+            }
+        } else {
+            LazyColumn {
+                items(templates) { template ->
+                    TemplateCard(
+                        template = template,
+                        onClick = { onEditTemplate(template.id) },
+                        onActivate = { viewModel.activateTemplate(template) },
+                        onDelete = { viewModel.deleteTemplate(template) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 模板卡片
+ */
+@Composable
+fun TemplateCard(
+    template: PlanTemplate,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    onActivate: () -> Unit = {}
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = AppColors.CardBackground
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.CardBorder)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 模板信息
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = template.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AppColors.TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = template.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.TextSecondary
+                )
+                Text(
+                    text = if (template.isActive) "当前计划" else "点击右侧切换为当前计划",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (template.isActive) AppColors.RingPrimary else AppColors.TextSecondary
+                )
+            }
+
+            if (!template.isActive) {
+                IconButton(onClick = onActivate) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "设为当前计划",
+                        tint = AppColors.TextSecondary
+                    )
+                }
+            }
+
+            // 删除按钮
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "删除模板",
+                    tint = AppColors.Error
+                )
+            }
+        }
+    }
+}
