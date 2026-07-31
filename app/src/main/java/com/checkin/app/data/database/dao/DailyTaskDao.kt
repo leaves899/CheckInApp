@@ -60,44 +60,15 @@ interface DailyTaskDao {
         existingTasks: List<DailyTask>,
         newTasks: List<DailyTask>
     ) {
-        val usedIds = mutableSetOf<Long>()
-        val tasksToInsert = mutableListOf<DailyTask>()
-
-        newTasks.forEach { newTask ->
-            val match = existingTasks.firstOrNull { oldTask ->
-                !oldTask.isArchived &&
-                    oldTask.id !in usedIds &&
-                    oldTask.dayOfWeek == newTask.dayOfWeek &&
-                    oldTask.taskType == newTask.taskType &&
-                    oldTask.unit == newTask.unit &&
-                    oldTask.taskName.trim().equals(newTask.taskName.trim(), ignoreCase = true)
-            }
-
-            if (match != null) {
-                usedIds += match.id
-                update(
-                    newTask.copy(
-                        id = match.id,
-                        templateId = templateId,
-                        stableKey = match.stableKey,
-                        isArchived = false
-                    )
-                )
-            } else {
-                tasksToInsert += newTask.copy(
-                    id = 0,
-                    templateId = templateId,
-                    isArchived = false
-                )
-            }
-        }
-
-        existingTasks
-            .filter { !it.isArchived && it.id !in usedIds }
-            .forEach { update(it.copy(isArchived = true)) }
-
-        if (tasksToInsert.isNotEmpty()) {
-            insertAll(tasksToInsert)
+        val merge = com.checkin.app.domain.task.TaskHistoryMerge.merge(
+            templateId = templateId,
+            existingTasks = existingTasks,
+            newTasks = newTasks
+        )
+        merge.toUpdate.forEach { update(it) }
+        merge.toArchive.forEach { update(it) }
+        if (merge.toInsert.isNotEmpty()) {
+            insertAll(merge.toInsert)
         }
     }
 }

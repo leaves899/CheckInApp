@@ -1,0 +1,106 @@
+package com.checkin.app.domain.checkin
+
+import com.checkin.app.data.model.CheckInRecord
+import com.checkin.app.data.model.DailyTask
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CheckInLogicTest {
+
+    private fun checkbox(id: Long = 1L) = DailyTask(
+        id = id,
+        templateId = 1L,
+        dayOfWeek = 1,
+        taskName = "深蹲",
+        taskType = "CHECKBOX",
+        unit = null,
+        targetValue = null,
+        sortOrder = 0,
+        description = null
+    )
+
+    private fun number(id: Long = 2L, target: Int = 20) = DailyTask(
+        id = id,
+        templateId = 1L,
+        dayOfWeek = 1,
+        taskName = "俯卧撑",
+        taskType = "NUMBER",
+        unit = "个",
+        targetValue = target,
+        sortOrder = 0,
+        description = null
+    )
+
+    @Test
+    fun checkbox_createsCompletedRecord() {
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = null,
+            isCompleted = true,
+            nowMillis = 1000L
+        )
+        assertTrue(record.isCompleted)
+        assertEquals(1000L, record.completedAt)
+        assertEquals("2024-06-03", record.date)
+    }
+
+    @Test
+    fun checkbox_togglesOffWhenExistingCompleted() {
+        val existing = CheckInRecord(
+            id = 5L,
+            taskId = 1L,
+            date = "2024-06-03",
+            value = null,
+            note = null,
+            completedAt = 1L,
+            isCompleted = true
+        )
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = existing,
+            value = null,
+            isCompleted = null,
+            nowMillis = 2000L
+        )
+        assertFalse(record.isCompleted)
+        assertEquals(0L, record.completedAt)
+        assertEquals(5L, record.id)
+    }
+
+    @Test
+    fun number_incompleteBelowTarget() {
+        val record = CheckInLogic.buildRecord(
+            task = number(target = 20),
+            taskId = 2L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = 10,
+            isCompleted = null,
+            nowMillis = 3000L
+        )
+        assertEquals(10, record.value)
+        assertFalse(record.isCompleted)
+    }
+
+    @Test
+    fun number_completeAtOrAboveTarget() {
+        val record = CheckInLogic.buildRecord(
+            task = number(target = 20),
+            taskId = 2L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = 20,
+            isCompleted = null,
+            nowMillis = 3000L
+        )
+        assertTrue(record.isCompleted)
+        assertEquals(3000L, record.completedAt)
+    }
+}

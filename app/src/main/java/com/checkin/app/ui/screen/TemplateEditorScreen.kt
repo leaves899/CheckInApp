@@ -1,5 +1,6 @@
 package com.checkin.app.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -30,11 +32,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,11 +51,7 @@ import com.checkin.app.ui.viewmodel.TemplateViewModel
 
 /**
  * 模板编辑器页面
- * 支持创建新模板和编辑现有模板
- *
- * @param templateId 模板ID，null表示新建模板
- * @param onNavigateBack 返回上一页的回调
- * @param viewModel 模板ViewModel
+ * 支持创建新模板和编辑现有模板；未保存修改时确认退出
  */
 @Composable
 fun TemplateEditorScreen(
@@ -67,20 +68,33 @@ fun TemplateEditorScreen(
     val error by viewModel.error.collectAsState()
     val saveSuccess by viewModel.saveSuccess.collectAsState()
     val isEditing by viewModel.isEditing.collectAsState()
+    val canSave by viewModel.canSave.collectAsState()
+    val isDirty by viewModel.isDirty.collectAsState()
+    val validationMessage by viewModel.validationMessage.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var showDiscardDialog by remember { mutableStateOf(false) }
 
-    // 初始化编辑器状态
+    fun requestBack() {
+        if (isDirty) {
+            showDiscardDialog = true
+        } else {
+            onNavigateBack()
+        }
+    }
+
+    BackHandler(enabled = true) {
+        requestBack()
+    }
+
     LaunchedEffect(templateId) {
         if (templateId != null) {
-            // 通过ID加载模板进行编辑
             viewModel.loadAndInitEditTemplate(templateId)
         } else {
             viewModel.initNewTemplate()
         }
     }
 
-    // 保存成功后返回
     LaunchedEffect(saveSuccess) {
         if (saveSuccess) {
             viewModel.resetSaveSuccess()
@@ -88,7 +102,6 @@ fun TemplateEditorScreen(
         }
     }
 
-    // 显示错误信息
     LaunchedEffect(error) {
         error?.let {
             snackbarHostState.showSnackbar(it)
@@ -109,21 +122,19 @@ fun TemplateEditorScreen(
                     )
                 )
         ) {
-            // 顶部标题栏
             TopEditorBar(
                 isEditing = isEditing,
-                onBack = onNavigateBack,
+                onBack = { requestBack() },
                 onSave = { viewModel.saveFromEditor() },
-                isLoading = isLoading
+                isLoading = isLoading,
+                canSave = canSave
             )
 
-            // 可滚动的内容区域
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp)
             ) {
-                // 模板名称输入
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
@@ -139,7 +150,6 @@ fun TemplateEditorScreen(
                     )
                 }
 
-                // 模板描述输入
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
@@ -155,7 +165,6 @@ fun TemplateEditorScreen(
                     )
                 }
 
-                // Markdown内容输入
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -168,7 +177,6 @@ fun TemplateEditorScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = AppColors.TextSecondary
                         )
-                        // 预览按钮
                         IconButton(
                             onClick = { viewModel.previewCurrentMarkdown() }
                         ) {
@@ -195,9 +203,21 @@ fun TemplateEditorScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = AppColors.TextSecondary
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (canSave) "✓ $validationMessage" else "⚠ $validationMessage",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (canSave) AppColors.RingPrimary else AppColors.RingTertiary
+                    )
+                    if (isDirty) {
+                        Text(
+                            text = "有未保存的修改",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppColors.TextSecondary
+                        )
+                    }
                 }
 
-                // 预览区域
                 if (parsedTasks.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -209,7 +229,6 @@ fun TemplateEditorScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 
-                    // 按星期显示解析后的任务
                     val dayNames = mapOf(
                         1 to "周一", 2 to "周二", 3 to "周三",
                         4 to "周四", 5 to "周五", 6 to "周六", 7 to "周日"
@@ -230,42 +249,52 @@ fun TemplateEditorScreen(
                     }
                 }
 
-                // 底部间距
                 item {
                     Spacer(modifier = Modifier.height(32.dp))
                 }
             }
         }
 
-        // 加载指示器
         if (isLoading) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(
-                    color = AppColors.RingPrimary
-                )
+                CircularProgressIndicator(color = AppColors.RingPrimary)
             }
         }
 
-        // Snackbar
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("放弃未保存的修改？") },
+            text = { Text("当前模板有未保存的更改，离开将丢失这些修改。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    onNavigateBack()
+                }) { Text("放弃并离开") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text("继续编辑") }
+            }
+        )
+    }
 }
 
-/**
- * 编辑器顶部标题栏
- */
 @Composable
 private fun TopEditorBar(
     isEditing: Boolean,
     onBack: () -> Unit,
     onSave: () -> Unit,
-    isLoading: Boolean
+    isLoading: Boolean,
+    canSave: Boolean
 ) {
     Row(
         modifier = Modifier
@@ -273,7 +302,6 @@ private fun TopEditorBar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 返回按钮
         IconButton(onClick = onBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -282,7 +310,6 @@ private fun TopEditorBar(
             )
         }
 
-        // 标题
         Text(
             text = if (isEditing) "编辑模板" else "新建模板",
             style = MaterialTheme.typography.titleLarge,
@@ -291,12 +318,12 @@ private fun TopEditorBar(
             modifier = Modifier.weight(1f)
         )
 
-        // 保存按钮
         Button(
             onClick = onSave,
-            enabled = !isLoading,
+            enabled = !isLoading && canSave,
             colors = ButtonDefaults.buttonColors(
-                containerColor = AppColors.RingPrimary
+                containerColor = AppColors.RingPrimary,
+                disabledContainerColor = AppColors.CardBorder
             ),
             shape = RoundedCornerShape(12.dp)
         ) {
@@ -314,9 +341,6 @@ private fun TopEditorBar(
     }
 }
 
-/**
- * 编辑器文本输入框
- */
 @Composable
 private fun EditorTextField(
     value: String,
@@ -348,9 +372,6 @@ private fun EditorTextField(
     )
 }
 
-/**
- * 预览单日任务区块
- */
 @Composable
 private fun PreviewDaySection(
     dayName: String,

@@ -1,38 +1,39 @@
-# CheckInApp（打卡助手）
+# CheckInApp（打卡助手）v1.0.1
 
-纯本地数据的 Android 健身打卡应用：用 Markdown 管理周训练计划，支持每日勾选/数值打卡、进度环、统计与本地提醒。
+纯本地数据的 Android 健身打卡应用：用 Markdown 管理周训练计划，支持每日勾选/数值打卡、进度环、统计、本地提醒与 JSON 备份恢复。
 
 ## 技术栈
 
 - Kotlin + Jetpack Compose (Material 3)
 - Room + Hilt + Coroutines / Flow
 - minSdk 26 / targetSdk 34
+- versionName `1.0.1` / versionCode `2`
 
 ## 环境要求
 
 - JDK 17 推荐（AGP 8.x）
-- Android SDK（`local.properties` 中配置 `sdk.dir`，勿提交该文件）
+- Android SDK（`local.properties` 中配置 `sdk.dir`，**勿提交**该文件）
 - 本仓库已包含 Gradle Wrapper（Gradle 8.5）
 
 ## 构建
 
-在仓库根目录执行：
-
 ```powershell
-# Debug APK
+# Debug APK（开发调试）
 .\gradlew.bat assembleDebug
 
-# Release APK（默认未开启 minify；未配置正式签名时使用 debug 签名以便本地安装）
+# Release 变体 APK（见下方签名说明）
 .\gradlew.bat assembleRelease
 ```
 
-Release 产物路径：
+| 命令 | 产物 | 签名 |
+|------|------|------|
+| `assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` | debug 密钥 |
+| `assembleRelease` | `app/build/outputs/apk/release/app-release.apk` | **当前仓库默认使用 debug 密钥签名**，便于内测安装 |
 
-```
-app/build/outputs/apk/release/app-release.apk
-```
+### 本地 release（debug 签名）vs 商店正式包
 
-（文件名以 `app/build/outputs/apk/release/` 目录下实际 APK 为准。）
+- **内测 / 本地交付**：直接 `assembleRelease`，得到 debug 签名的 release 变体 APK，可安装到已允许未知来源/调试设备。**不是** Google Play 上架包。
+- **正式商店签名包**：在本机或 CI 注入生产 keystore（`storeFile` / 密码等），在 `app/build.gradle.kts` 增加独立 `signingConfigs.create("release")` 并绑定到 `buildTypes.release`。**永远不要**把 keystore、密码或 `local.properties` 提交进 Git。
 
 Unix / macOS：
 
@@ -41,35 +42,22 @@ Unix / macOS：
 ./gradlew assembleRelease
 ```
 
-### 自定义签名（可选）
-
-不要把 keystore 或密码提交进仓库。可在本机 `~/.gradle/gradle.properties` 或 CI 密钥中配置，再在 `app/build.gradle.kts` 的 `signingConfigs` 中引用。当前仓库默认生成可安装的 release 产物，适合本地分发与验收。
-
-## 测试
+## 测试与 CI
 
 ```powershell
 .\gradlew.bat test
-```
-
-仅 Debug 单元测试：
-
-```powershell
-.\gradlew.bat testDebugUnitTest
-```
-
-Lint：
-
-```powershell
 .\gradlew.bat lint
 ```
+
+GitHub Actions：`.github/workflows/android-ci.yml` 在 `push` / `pull_request` 上执行 `test`、`lint`、`assembleDebug`、`assembleRelease`。
 
 ## 应用标识
 
 | 字段 | 值 |
 |------|-----|
 | applicationId | `com.checkin.app` |
-| versionName | `1.0` |
-| versionCode | `1` |
+| versionName | `1.0.1` |
+| versionCode | `2` |
 | 启动名 | 打卡助手 |
 
 ## 项目结构（简）
@@ -77,14 +65,16 @@ Lint：
 ```
 app/src/main/java/com/checkin/app/
   data/     # Room 实体、DAO、Repository、备份
-  domain/   # Markdown 解析、提醒、统计
+  domain/   # Markdown 解析、提醒、统计、校验
   ui/       # Compose 屏幕与 ViewModel
   di/       # Hilt 模块
-docs/       # 需求与设计说明
+docs/       # 需求、开发总结、发布清单、backlog
 ```
 
-更多协作约定见 [AGENTS.md](AGENTS.md)。
+- 协作约定：[AGENTS.md](AGENTS.md)
+- 发布检查：[docs/release-checklist.md](docs/release-checklist.md)
+- 待办：[docs/backlog.md](docs/backlog.md)
 
 ## 许可证与隐私
 
-应用数据默认仅存于本机；不包含云同步账号体系。发布到应用商店前请自行补充隐私政策与商店素材（本仓库不包含上架流程）。
+应用数据默认仅存于本机；不包含云同步账号体系。发布到应用商店前请自行补充隐私政策与商店素材。

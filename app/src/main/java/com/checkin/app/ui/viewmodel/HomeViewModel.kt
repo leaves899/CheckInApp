@@ -7,6 +7,7 @@ import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.TaskCategory
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.checkin.CheckInLogic
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,8 +18,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
@@ -27,7 +30,8 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val templateRepository: TemplateRepository,
-    private val recordRepository: RecordRepository
+    private val recordRepository: RecordRepository,
+    private val clock: Clock
 ) : ViewModel() {
 
     private val _todayTasks = MutableStateFlow<List<DailyTask>>(emptyList())
@@ -46,11 +50,16 @@ class HomeViewModel @Inject constructor(
         loadTodayData()
     }
 
+    private fun todayDate(): LocalDate = LocalDate.now(clock)
+
+    private fun todayString(): String =
+        todayDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+
     private fun loadTodayData() {
-        val today = LocalDate.now()
+        val today = todayDate()
         val dayOfWeek = today.dayOfWeek.value
-        val todayString = today.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-        _greeting.value = generateGreeting(today)
+        val dateString = todayString()
+        _greeting.value = generateGreeting(today, LocalTime.now(clock))
 
         viewModelScope.launch {
             templateRepository.getCurrentTemplate()
@@ -60,7 +69,7 @@ class HomeViewModel @Inject constructor(
                     } else {
                         combine(
                             templateRepository.getTasksByTemplateAndDay(template.id, dayOfWeek),
-                            recordRepository.getRecordsByDate(todayString)
+                            recordRepository.getRecordsByDate(dateString)
                         ) { tasks, records -> tasks to records }
                     }
                 }
@@ -72,8 +81,8 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun generateGreeting(today: LocalDate): String {
-        val hour = java.time.LocalTime.now().hour
+    internal fun generateGreeting(today: LocalDate, time: LocalTime): String {
+        val hour = time.hour
         val timeGreeting = when {
             hour < 6 -> "夜深了"
             hour < 9 -> "早上好"
@@ -99,42 +108,34 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Seed today's tasks/records for tests without reflection.
+     */
+    internal fun seedTodayState(
+        tasks: List<DailyTask>,
+        records: Map<Long, CheckInRecord>
+    ) {
+        _todayTasks.value = tasks
+        _todayRecords.value = records
+        updateCompletionRate()
+    }
+
     /** 打卡或取消打卡。数字任务的完成状态由目标值统一计算。 */
     fun checkIn(taskId: Long, value: Int? = null, isCompleted: Boolean? = null) {
         viewModelScope.launch {
             val task = _todayTasks.value.firstOrNull { it.id == taskId }
-            val today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-            val now = System.currentTimeMillis()
+            val today = todayString()
+            val now = clock.millis()
             val existingRecord = recordRepository.getRecordByTaskAndDate(taskId, today)
 
-            val newValue = when (task?.taskType) {
-                "NUMBER" -> value
-                "CHECKBOX" -> existingRecord?.value
-                else -> value ?: existingRecord?.value
-            }
-            val newCompletedState = if (task?.taskType == "NUMBER") {
-                val candidate = CheckInRecord(
-                    id = existingRecord?.id ?: 0,
-                    taskId = taskId,
-                    date = today,
-                    value = newValue,
-                    note = existingRecord?.note,
-                    completedAt = now,
-                    isCompleted = false
-                )
-                StatsCalculator.isTaskCompleted(task, candidate)
-            } else {
-                isCompleted ?: !(existingRecord?.isCompleted ?: false)
-            }
-
-            val record = CheckInRecord(
-                id = existingRecord?.id ?: 0,
+            val record = CheckInLogic.buildRecord(
+                task = task,
                 taskId = taskId,
                 date = today,
-                value = newValue,
-                note = existingRecord?.note,
-                completedAt = if (newCompletedState) now else 0L,
-                isCompleted = newCompletedState
+                existingRecord = existingRecord,
+                value = value,
+                isCompleted = isCompleted,
+                nowMillis = now
             )
 
             if (existingRecord == null) {

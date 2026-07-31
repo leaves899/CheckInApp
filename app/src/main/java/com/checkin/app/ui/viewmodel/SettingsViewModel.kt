@@ -170,26 +170,38 @@ class SettingsViewModel @Inject constructor(
                         input.readBytes().toString(Charsets.UTF_8)
                     } ?: error("无法打开备份文件")
                 }
-                withContext(Dispatchers.IO) { backupService.importJson(json) }
-                val setting = reminderSettingDao.getReminderSettingOnce()
-                if (setting != null) {
-                    _morningReminderEnabled.value = setting.morningEnabled
-                    _eveningReminderEnabled.value = setting.eveningEnabled
-                    _morningTime.value = setting.morningTime
-                    _eveningTime.value = setting.eveningTime
-                    reminderScheduler.scheduleDailyReminders(
-                        setting.morningEnabled,
-                        setting.morningTime,
-                        setting.eveningEnabled,
-                        setting.eveningTime
-                    )
-                } else {
-                    reminderScheduler.cancelAllReminders()
-                }
-                _message.value = "数据恢复成功，重新进入首页即可看到恢复后的计划"
+                // Validates fully before replace; writes recovery snapshot first.
+                val result = withContext(Dispatchers.IO) { backupService.importJson(json) }
+                refreshAfterImport()
+                val recoveryHint = result.recoveryFilePath?.let {
+                    "（已自动保存恢复快照）"
+                }.orEmpty()
+                _message.value = "数据恢复成功$recoveryHint，首页与提醒已刷新"
             } catch (e: Exception) {
-                _message.value = "数据恢复失败: ${e.message}"
+                // Failed validation/import must not wipe existing data.
+                _message.value = "数据恢复失败，现有数据未改动: ${e.message}"
             }
+        }
+    }
+
+    /** Reload reminder UI state and reschedule alarms after a successful import. */
+    private suspend fun refreshAfterImport() {
+        val setting = reminderSettingDao.getReminderSettingOnce()
+        if (setting != null) {
+            _morningReminderEnabled.value = setting.morningEnabled
+            _eveningReminderEnabled.value = setting.eveningEnabled
+            _morningTime.value = setting.morningTime
+            _eveningTime.value = setting.eveningTime
+            reminderScheduler.scheduleDailyReminders(
+                setting.morningEnabled,
+                setting.morningTime,
+                setting.eveningEnabled,
+                setting.eveningTime
+            )
+        } else {
+            _morningReminderEnabled.value = false
+            _eveningReminderEnabled.value = false
+            reminderScheduler.cancelAllReminders()
         }
     }
 }

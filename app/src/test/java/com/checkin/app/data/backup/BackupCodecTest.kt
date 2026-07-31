@@ -1,0 +1,144 @@
+package com.checkin.app.data.backup
+
+import com.checkin.app.data.model.CheckInRecord
+import com.checkin.app.data.model.DailyTask
+import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.model.ReminderSetting
+import com.checkin.app.data.model.TaskCategory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Drives shipped [BackupCodec] validation and round-trip serialization.
+ */
+class BackupCodecTest {
+
+    private fun samplePayload(): BackupPayload {
+        val template = PlanTemplate(
+            id = 1L,
+            name = "计划A",
+            description = "desc",
+            markdownContent = "| 周一 | 深蹲 | □ |",
+            createdAt = 100L,
+            isActive = true
+        )
+        val task = DailyTask(
+            id = 10L,
+            templateId = 1L,
+            dayOfWeek = 1,
+            taskName = "深蹲",
+            taskType = "CHECKBOX",
+            unit = null,
+            targetValue = null,
+            sortOrder = 0,
+            description = null,
+            category = TaskCategory.STRENGTH,
+            stableKey = "stable-squat"
+        )
+        val record = CheckInRecord(
+            id = 100L,
+            taskId = 10L,
+            date = "2024-06-03",
+            value = null,
+            note = null,
+            completedAt = 1L,
+            isCompleted = true
+        )
+        val reminder = ReminderSetting(
+            id = 1L,
+            morningTime = "08:00",
+            eveningTime = "21:00",
+            isEnabled = true,
+            morningEnabled = true,
+            eveningEnabled = false
+        )
+        return BackupPayload(
+            schemaVersion = BackupCodec.CURRENT_SCHEMA_VERSION,
+            exportedAt = 12345L,
+            templates = listOf(template),
+            tasks = listOf(task),
+            records = listOf(record),
+            weeklySummaries = emptyList(),
+            reminderSetting = reminder
+        )
+    }
+
+    @Test
+    fun roundTrip_preservesEntities() {
+        val original = samplePayload()
+        val json = BackupCodec.toJson(original)
+        val restored = BackupCodec.parseAndValidate(json)
+
+        assertEquals(original.schemaVersion, restored.schemaVersion)
+        assertEquals(original.templates, restored.templates)
+        assertEquals(original.tasks, restored.tasks)
+        assertEquals(original.records, restored.records)
+        assertEquals(original.reminderSetting, restored.reminderSetting)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun corruptJson_throws() {
+        BackupCodec.parseAndValidate("{not-json")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun unsupportedVersion_throws() {
+        val json = """
+            {
+              "schemaVersion": 99,
+              "templates": [],
+              "tasks": [],
+              "records": []
+            }
+        """.trimIndent()
+        BackupCodec.parseAndValidate(json)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun duplicateTemplateIds_throws() {
+        val base = samplePayload()
+        val dup = base.copy(
+            templates = listOf(
+                base.templates.first(),
+                base.templates.first().copy(name = "B")
+            )
+        )
+        BackupCodec.parseAndValidate(BackupCodec.toJson(dup))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun missingTemplateRelation_throws() {
+        val base = samplePayload()
+        val orphanTask = base.tasks.first().copy(templateId = 999L)
+        val bad = base.copy(tasks = listOf(orphanTask), records = emptyList())
+        BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun missingRecordTaskRelation_throws() {
+        val base = samplePayload()
+        val orphanRecord = base.records.first().copy(taskId = 999L)
+        val bad = base.copy(records = listOf(orphanRecord))
+        BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun duplicateStableKey_throws() {
+        val base = samplePayload()
+        val t2 = base.tasks.first().copy(id = 11L, taskName = "其他")
+        val bad = base.copy(tasks = listOf(base.tasks.first(), t2), records = emptyList())
+        BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
+    }
+
+    @Test
+    fun validationFailureDoesNotRequireDb() {
+        // Ensures the public entry used by BackupService fails before any DB work.
+        try {
+            BackupCodec.parseAndValidate("[]")
+            throw AssertionError("expected failure")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message != null)
+        }
+    }
+}

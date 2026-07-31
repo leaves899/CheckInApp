@@ -183,7 +183,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("打卡助手", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
-                    Text("版本 1.1.0", style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+                    Text("版本 1.0.1", style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
                 }
             }
             Spacer(modifier = Modifier.height(32.dp))
@@ -199,7 +199,12 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { pendingImportUri = null },
             title = { Text("确认恢复数据") },
-            text = { Text("恢复会整体替换当前本地数据。建议先导出当前备份，确定继续吗？") },
+            text = {
+                Text(
+                    "恢复会整体替换当前本地数据。导入前会自动写入恢复快照；" +
+                        "校验失败不会改动现有数据。建议仍先手动导出一份备份。确定继续吗？"
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingImportUri = null

@@ -472,4 +472,92 @@ class MarkdownParserTest {
         assertNotNull(description)
         assertTrue(description!!.contains("目标"))
     }
+
+    // ==================== v1.0.1 edge cases ====================
+
+    @Test
+    fun `parse empty table header only returns empty map`() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 |
+            |------|----------|------|
+        """.trimIndent()
+        val result = parser.parse(markdown)
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `parse invalid weekday is skipped without dropping valid rows`() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 |
+            |------|----------|------|
+            | 周八 | 无效 | □ |
+            | 周一 | 深蹲 | □ |
+        """.trimIndent()
+        val result = parser.parse(markdown)
+        assertEquals(1, result.size)
+        assertEquals("深蹲", result[1]!!.first().taskName)
+    }
+
+    @Test
+    fun `parse allows duplicate task names on same day`() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 |
+            |------|----------|------|
+            | 周一 | 深蹲 | □ |
+            | 周一 | 深蹲 | □ |
+        """.trimIndent()
+        val result = parser.parse(markdown)
+        assertEquals(2, result[1]!!.size)
+    }
+
+    @Test
+    fun `parse numeric units 个 km 秒 分钟`() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 | 备注 |
+            |------|----------|------|------|
+            | 周一 | 俯卧撑 | ___个 | 目标：20 |
+            | 周二 | 跑步 | ___km | 目标：5 |
+            | 周三 | 平板 | ___秒 | 目标：60 |
+            | 周四 | 慢跑 | ___分钟 | 目标：30 |
+        """.trimIndent()
+        val result = parser.parse(markdown)
+        assertEquals("个", result[1]!!.first().unit)
+        assertEquals("km", result[2]!!.first().unit)
+        assertEquals("秒", result[3]!!.first().unit)
+        assertEquals("分钟", result[4]!!.first().unit)
+        assertEquals(20, result[1]!!.first().targetValue)
+        assertNull(result[1]!!.first().targetValue?.takeIf { it <= 0 })
+    }
+
+    @Test
+    fun `parse number without target keeps null target`() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 | 备注 |
+            |------|----------|------|------|
+            | 周一 | 俯卧撑 | ___个 | |
+        """.trimIndent()
+        val task = parser.parse(markdown)[1]!!.first()
+        assertEquals("NUMBER", task.taskType)
+        assertNull(task.targetValue)
+    }
+
+    @Test
+    fun `parse multi layer plan prefers detailed section tasks`() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 |
+            |------|----------|------|
+            | 周一 | 力量A | □ |
+
+            ### 力量A
+
+            | 动作 | 完成 |
+            |------|------|
+            | 深蹲 | □ |
+            | 硬拉 | □ |
+        """.trimIndent()
+        val monday = parser.parse(markdown)[1]!!
+        assertEquals(2, monday.size)
+        assertEquals("深蹲", monday[0].taskName)
+        assertEquals("硬拉", monday[1].taskName)
+    }
 }

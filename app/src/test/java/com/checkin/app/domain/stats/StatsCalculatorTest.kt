@@ -57,6 +57,58 @@ class StatsCalculatorTest {
         assertEquals(2, streak)
     }
 
+    @Test
+    fun `summarize aggregates completion rate across days`() {
+        val tasks = mapOf(
+            1 to listOf(task(id = 1), task(id = 11)),
+            2 to listOf(task(id = 2))
+        )
+        val range = StatsCalculator.calculateRange(
+            startDate = LocalDate.of(2024, 1, 1),
+            endDate = LocalDate.of(2024, 1, 2),
+            tasksByDay = tasks,
+            records = listOf(
+                record(1, "2024-01-01", null, true),
+                record(2, "2024-01-02", null, true)
+            )
+        )
+        val summary = StatsCalculator.summarize(range)
+        assertEquals(3, summary.totalTasks)
+        assertEquals(2, summary.completedTasks)
+        assertEquals(2f / 3f, summary.completionRate, 0.001f)
+    }
+
+    @Test
+    fun `streak is zero when today incomplete`() {
+        val tasks = mapOf(1 to listOf(task(id = 1)))
+        val streak = StatsCalculator.calculateStreak(
+            today = LocalDate.of(2024, 1, 1),
+            tasksByDay = tasks,
+            records = emptyList()
+        )
+        assertEquals(0, streak)
+    }
+
+    @Test
+    fun `streak counts consecutive full training days`() {
+        val tasks = mapOf(
+            1 to listOf(task(id = 1)),
+            2 to listOf(task(id = 2)),
+            3 to listOf(task(id = 3))
+        )
+        val records = listOf(
+            record(1, "2024-01-01", null, true),
+            record(2, "2024-01-02", null, true),
+            record(3, "2024-01-03", null, true)
+        )
+        val streak = StatsCalculator.calculateStreak(
+            today = LocalDate.of(2024, 1, 3),
+            tasksByDay = tasks,
+            records = records
+        )
+        assertEquals(3, streak)
+    }
+
     private fun task(id: Long, type: String = "CHECKBOX", target: Int? = null) = DailyTask(
         id = id,
         templateId = 1,
