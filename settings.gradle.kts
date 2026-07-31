@@ -1,6 +1,9 @@
-// 仓库解析策略：GitHub Actions（美区）下官方仓库优先，保证 CI 解析稳定；
-// 本地开发保持阿里云镜像优先（中国友好）。FAIL_ON_PROJECT_REPOS 已开启，
-// 不允许在模块级 build.gradle.kts 引入其它仓库。
+// Repository strategy:
+// - GitHub Actions (GITHUB_ACTIONS=true): official repos only. Aliyun mirrors are
+//   unreliable or poison plugin metadata for US runners, which caused
+//   UnknownPluginException for KSP even when Google/Maven Central were listed after.
+// - Local development: Aliyun mirrors first (China-friendly), then official fallbacks.
+// FAIL_ON_PROJECT_REPOS is enabled; do not add repositories in module build files.
 pluginManagement {
     repositories {
         val isCi = System.getenv("GITHUB_ACTIONS") == "true"
@@ -8,11 +11,10 @@ pluginManagement {
             google()
             mavenCentral()
             gradlePluginPortal()
-        }
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
-        if (!isCi) {
+        } else {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
             google()
             mavenCentral()
             gradlePluginPortal()
@@ -27,11 +29,10 @@ dependencyResolutionManagement {
         if (isCi) {
             google()
             mavenCentral()
-        }
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
-        if (!isCi) {
+        } else {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
             google()
             mavenCentral()
         }
