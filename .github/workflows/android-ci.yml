@@ -37,6 +37,24 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      - name: Diagnose KSP marker resolution (temporary)
+        run: |
+          set -x
+          urls=(
+            "https://maven.aliyun.com/repository/google/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/1.9.22-1.0.17/com.google.devtools.ksp.gradle.plugin-1.9.22-1.0.17.pom"
+            "https://maven.aliyun.com/repository/central/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/1.9.22-1.0.17/com.google.devtools.ksp.gradle.plugin-1.9.22-1.0.17.pom"
+            "https://maven.aliyun.com/repository/gradle-plugin/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/1.9.22-1.0.17/com.google.devtools.ksp.gradle.plugin-1.9.22-1.0.17.pom"
+            "https://dl.google.com/dl/android/maven2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/1.9.22-1.0.17/com.google.devtools.ksp.gradle.plugin-1.9.22-1.0.17.pom"
+            "https://repo1.maven.org/maven2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/1.9.22-1.0.17/com.google.devtools.ksp.gradle.plugin-1.9.22-1.0.17.pom"
+            "https://plugins.gradle.org/m2/com/google/devtools/ksp/com.google.devtools.ksp.gradle.plugin/1.9.22-1.0.17/com.google.devtools.ksp.gradle.plugin-1.9.22-1.0.17.pom"
+          )
+          for u in "${urls[@]}"; do
+            echo "== $u =="
+            curl -sS -o /tmp/out -w "HTTP:%{http_code} size:%{size_download} type:%{content_type} time:%{time_total}\n" "$u" || echo "CURL_EXIT=$?"
+            head -c 150 /tmp/out 2>/dev/null || true
+            echo ""
+          done
+
       - name: Unit tests
         run: ./gradlew test --stacktrace
 
