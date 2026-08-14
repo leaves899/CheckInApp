@@ -39,7 +39,8 @@ class BackupService @Inject constructor(
                 records = database.checkInRecordDao().getAllRecordsOnce(),
                 weeklySummaries = database.weeklySummaryDao().getAllSummariesOnce(),
                 reminderSetting = database.reminderSettingDao().getReminderSettingOnce(),
-                goals = database.trainingGoalDao().getAllGoalsOnce()
+                goals = database.trainingGoalDao().getAllGoalsOnce(),
+                bodyMetrics = database.bodyMetricDao().getAllMetricsOnce()
             )
         }
         return BackupCodec.toJson(payload)
@@ -72,6 +73,7 @@ class BackupService @Inject constructor(
         val summaryDao = database.weeklySummaryDao()
         val reminderDao = database.reminderSettingDao()
         val goalDao = database.trainingGoalDao()
+        val bodyMetricDao = database.bodyMetricDao()
 
         recordDao.deleteAll()
         taskDao.deleteAll()
@@ -79,6 +81,7 @@ class BackupService @Inject constructor(
         summaryDao.deleteAll()
         reminderDao.deleteAll()
         goalDao.deleteAll()
+        bodyMetricDao.deleteAll()
 
         if (payload.templates.isNotEmpty()) templateDao.insertAll(payload.templates)
         if (payload.tasks.isNotEmpty()) taskDao.insertAll(payload.tasks)
@@ -86,6 +89,7 @@ class BackupService @Inject constructor(
         if (payload.weeklySummaries.isNotEmpty()) summaryDao.insertAll(payload.weeklySummaries)
         payload.reminderSetting?.let { reminderDao.insert(it) }
         if (payload.goals.isNotEmpty()) goalDao.insertAll(payload.goals)
+        if (payload.bodyMetrics.isNotEmpty()) bodyMetricDao.insertAll(payload.bodyMetrics)
         // 多模板并行：原样保留备份中的 isActive 状态，不再强制单 active
     }
 

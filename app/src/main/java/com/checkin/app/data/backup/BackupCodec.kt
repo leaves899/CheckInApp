@@ -1,5 +1,6 @@
 package com.checkin.app.data.backup
 
+import com.checkin.app.data.model.BodyMetric
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
@@ -42,6 +43,7 @@ object BackupCodec {
         val records = root.getJSONArray("records").toList { parseRecord(it) }
         val summaries = root.optJSONArray("weeklySummaries")?.toList { parseSummary(it) }.orEmpty()
         val goals = root.optJSONArray("goals")?.toList { parseGoal(it) }.orEmpty()
+        val bodyMetrics = root.optJSONArray("bodyMetrics")?.toList { parseBodyMetric(it) }.orEmpty()
         val reminder = if (root.isNull("reminderSetting")) {
             null
         } else {
@@ -66,6 +68,12 @@ object BackupCodec {
         require(goals.all { it.title.isNotBlank() }) { "备份中存在空目标名称" }
         require(goals.all { it.targetValue > 0 }) { "备份目标值必须大于0" }
 
+        val metricDates = bodyMetrics.map { it.date }
+        require(metricDates.size == metricDates.toSet().size) { "备份中存在重复指标日期" }
+        require(bodyMetrics.all { it.weightKg != null || it.bodyFatPercent != null }) {
+            "备份指标缺少数值"
+        }
+
         return BackupPayload(
             schemaVersion = schemaVersion,
             exportedAt = root.optLong("exportedAt", 0L),
@@ -74,7 +82,8 @@ object BackupCodec {
             records = records,
             weeklySummaries = summaries,
             reminderSetting = reminder,
-            goals = goals
+            goals = goals,
+            bodyMetrics = bodyMetrics
         )
     }
 
@@ -94,6 +103,7 @@ object BackupCodec {
             JSONArray().apply { payload.weeklySummaries.forEach { put(it.toJson()) } }
         )
         put("goals", JSONArray().apply { payload.goals.forEach { put(it.toJson()) } })
+        put("bodyMetrics", JSONArray().apply { payload.bodyMetrics.forEach { put(it.toJson()) } })
         if (payload.reminderSetting != null) {
             put("reminderSetting", payload.reminderSetting.toJson())
         } else {
@@ -159,6 +169,19 @@ object BackupCodec {
         totalRunKm = json.nullableDouble("totalRunKm"),
         completionRate = json.getDouble("completionRate").toFloat(),
         note = json.nullableString("note")
+    )
+
+    private fun parseBodyMetric(json: JSONObject): BodyMetric = BodyMetric(
+        id = json.getLong("id"),
+        date = json.getString("date").also {
+            try {
+                LocalDate.parse(it)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("指标日期无效: $it", e)
+            }
+        },
+        weightKg = json.nullableDouble("weightKg"),
+        bodyFatPercent = json.nullableDouble("bodyFatPercent")
     )
 
     private fun parseGoal(json: JSONObject): TrainingGoal = TrainingGoal(
@@ -243,6 +266,13 @@ object BackupCodec {
         put("totalRunKm", totalRunKm ?: JSONObject.NULL)
         put("completionRate", completionRate)
         put("note", note ?: JSONObject.NULL)
+    }
+
+    private fun BodyMetric.toJson() = JSONObject().apply {
+        put("id", id)
+        put("date", date)
+        put("weightKg", weightKg ?: JSONObject.NULL)
+        put("bodyFatPercent", bodyFatPercent ?: JSONObject.NULL)
     }
 
     private fun TrainingGoal.toJson() = JSONObject().apply {

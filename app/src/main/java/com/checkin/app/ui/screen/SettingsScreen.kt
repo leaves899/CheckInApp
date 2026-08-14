@@ -50,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.R
 import com.checkin.app.data.prefs.LanguageCode
 import com.checkin.app.ui.theme.AppColors
+import com.checkin.app.ui.viewmodel.BodyMetricViewModel
 import com.checkin.app.ui.viewmodel.SettingsViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -59,7 +60,8 @@ import java.util.Locale
 /** 设置界面。 */
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    bodyMetricViewModel: BodyMetricViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val resolver = context.contentResolver
@@ -207,6 +209,21 @@ fun SettingsScreen(
                         showCycleDialog = false
                     },
                     onDismiss = { showCycleDialog = false }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            // 体重体脂（v2.1 健康数据）
+            var showBodyMetricDialog by remember { mutableStateOf(false) }
+            SettingsButtonItem(
+                title = "⚖️ 体重体脂",
+                subtitle = "记录每日体重与体脂率",
+                onClick = { showBodyMetricDialog = true }
+            )
+            if (showBodyMetricDialog) {
+                BodyMetricDialog(
+                    viewModel = bodyMetricViewModel,
+                    onDismiss = { showBodyMetricDialog = false }
                 )
             }
 
@@ -425,4 +442,89 @@ private fun SettingsLanguageItem(
             )
         }
     }
+}
+
+/** 体重体脂对话框：最近记录列表 + 新增/更新。 */
+@Composable
+private fun BodyMetricDialog(
+    viewModel: BodyMetricViewModel,
+    onDismiss: () -> Unit
+) {
+    val metrics by viewModel.metrics.collectAsState()
+    var weightText by remember { mutableStateOf("") }
+    var fatText by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("⚖️ 体重体脂") },
+        text = {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = weightText,
+                        onValueChange = { weightText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("体重 kg") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = fatText,
+                        onValueChange = { fatText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("体脂 %") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                if (metrics.isEmpty()) {
+                    Text(
+                        text = "还没有记录，输入今日体重/体脂后保存",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextSecondary
+                    )
+                } else {
+                    metrics.take(10).forEach { metric ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = metric.date,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppColors.TextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = (metric.weightKg?.let { it.toString() + " kg" } ?: "-")
+                                    + " / " + (metric.bodyFatPercent?.let { it.toString() + "%" } ?: "-"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AppColors.TextSecondary
+                            )
+                            TextButton(onClick = { viewModel.delete(metric) }) {
+                                Text("删", fontSize = 12.sp, color = AppColors.Error)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val weight = weightText.toFloatOrNull()
+                    val fat = fatText.toFloatOrNull()
+                    val ok = viewModel.addOrUpdate(
+                        date = java.time.LocalDate.now().toString(),
+                        weightKg = weight,
+                        bodyFatPercent = fat
+                    )
+                    if (ok) {
+                        weightText = ""
+                        fatText = ""
+                    }
+                }
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        }
+    )
 }

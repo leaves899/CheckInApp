@@ -3,6 +3,7 @@ package com.checkin.app.di
 import android.content.Context
 import androidx.room.Room
 import com.checkin.app.data.database.AppDatabase
+import com.checkin.app.data.database.dao.BodyMetricDao
 import com.checkin.app.data.database.dao.CheckInRecordDao
 import com.checkin.app.data.database.dao.DailyTaskDao
 import com.checkin.app.data.database.dao.PlanTemplateDao
@@ -34,7 +35,8 @@ object DatabaseModule {
             AppDatabase.MIGRATION_1_2,
             AppDatabase.MIGRATION_2_3,
             AppDatabase.MIGRATION_3_4,
-            AppDatabase.MIGRATION_4_5
+            AppDatabase.MIGRATION_4_5,
+            AppDatabase.MIGRATION_5_6
         ).build()
     }
 
@@ -66,5 +68,10 @@ object DatabaseModule {
     @Provides
     fun provideTrainingGoalDao(database: AppDatabase): TrainingGoalDao {
         return database.trainingGoalDao()
+    }
+
+    @Provides
+    fun provideBodyMetricDao(database: AppDatabase): BodyMetricDao {
+        return database.bodyMetricDao()
     }
 }

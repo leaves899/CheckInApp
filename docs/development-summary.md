@@ -208,6 +208,17 @@
   lint + assembleDebug + assembleRelease 通过
 - 下一里程碑：v2.1 健康数据与个性化（R28 起）
 
+
+## v2.1 里程碑新增（2026-08-15）
+
+### R28 体重体脂（健康数据 schema）
+- **BodyMetric 实体**（每日体重 kg / 体脂率 %，日期唯一）+ **DB version 5→6** `MIGRATION_5_6`
+- `BodyMetricRepository`（upsert 按日期）/ `BodyMetricViewModel`（数值校验：体重 20-300、体脂 1-70）
+- UI：设置页新增“⚖️ 体重体脂”入口（最近记录列表 + 新增/更新 + 删除）
+- 备份：BackupPayload 新增 bodyMetrics（旧 JSON 兼容缺省为空；日期唯一/数值非空校验）
+- 单测 +9：迁移 5→6、BackupCodec bodyMetrics 3、BodyMetricViewModel 5
+- 测试基线：**32 套件 248 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

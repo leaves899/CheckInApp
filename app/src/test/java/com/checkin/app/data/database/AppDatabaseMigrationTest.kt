@@ -29,6 +29,29 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
+    fun `v5 to v6 migration creates body_metrics table`() {
+        val database = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        AppDatabase.MIGRATION_5_6.migrate(database)
+
+        verify {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `body_metrics` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`date` TEXT NOT NULL, " +
+                    "`weightKg` REAL, " +
+                    "`bodyFatPercent` REAL)"
+            )
+        }
+        verify {
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_body_metrics_date` " +
+                    "ON `body_metrics` (`date`)"
+            )
+        }
+    }
+
+    @Test
     fun `v4 to v5 migration creates training_goals table`() {
         val database = mockk<SupportSQLiteDatabase>(relaxed = true)
 

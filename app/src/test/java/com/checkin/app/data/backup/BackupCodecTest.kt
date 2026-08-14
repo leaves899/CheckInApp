@@ -270,6 +270,50 @@ class BackupCodecTest {
         BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
     }
 
+
+    @Test
+    fun roundTrip_preservesBodyMetrics() {
+        val metric = com.checkin.app.data.model.BodyMetric(
+            id = 1L, date = "2026-08-15", weightKg = 70.5f, bodyFatPercent = 18.0f
+        )
+        val payload = samplePayload().copy(bodyMetrics = listOf(metric))
+
+        val restored = BackupCodec.parseAndValidate(BackupCodec.toJson(payload))
+
+        assertEquals(1, restored.bodyMetrics.size)
+        val m = restored.bodyMetrics.single()
+        assertEquals("2026-08-15", m.date)
+        assertEquals(70.5f, m.weightKg!!, 0.01f)
+        assertEquals(18.0f, m.bodyFatPercent!!, 0.01f)
+    }
+
+    @Test
+    fun parse_legacyJsonWithoutBodyMetrics_defaultsToEmpty() {
+        val payload = samplePayload()
+        val json = BackupCodec.toJson(payload)
+        val root = org.json.JSONObject(json)
+        root.remove("bodyMetrics")
+
+        val restored = BackupCodec.parseAndValidate(root.toString())
+
+        assertTrue(restored.bodyMetrics.isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun duplicateBodyMetricDates_throws() {
+        val metric = com.checkin.app.data.model.BodyMetric(
+            id = 1L, date = "2026-08-15", weightKg = 70f, bodyFatPercent = null
+        )
+        val dup = metric.copy(id = 2L)
+        val bad = samplePayload().copy(
+            bodyMetrics = listOf(metric, dup),
+            templates = emptyList(),
+            tasks = emptyList(),
+            records = emptyList()
+        )
+        BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
+    }
+
     @Test
     fun validationFailureDoesNotRequireDb() {
         // Ensures the public entry used by BackupService fails before any DB work.
