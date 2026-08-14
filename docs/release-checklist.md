@@ -13,9 +13,25 @@
 | 产物 | 路径 | 说明 |
 |------|------|------|
 | Debug APK | `app/build/outputs/apk/debug/app-debug.apk` | 日常调试 |
-| Release APK | `app/build/outputs/apk/release/app-release.apk` | **当前为 debug 密钥签名**，仅内测/本地安装，**不是** Play 商店正式签名包 |
+| Release APK | `app/build/outputs/apk/release/app-release.apk` | **默认 debug 密钥签名**（内测/本地安装）；配置了生产签名环境变量后自动改用生产签名，见下 |
 
-正式商店包：在本机配置生产 `signingConfig`（勿提交 keystore/密码），再执行 `assembleRelease`。
+### 生产签名（可选，密钥永不入库）
+
+`app/build.gradle.kts` 的 release 变体读取以下环境变量；**全部提供且 keystore 文件存在**时才启用生产签名，否则回退 debug 密钥（保持内测可用）：
+
+| 环境变量 | 说明 |
+|----------|------|
+| `RELEASE_KEYSTORE_PATH` | keystore 文件路径 |
+| `RELEASE_KEYSTORE_PASSWORD` | keystore 密码 |
+| `RELEASE_KEY_ALIAS` | 密钥别名 |
+| `RELEASE_KEY_PASSWORD` | 密钥密码 |
+
+- **本地正式包**：设置上述变量后执行 `.\gradlew.bat assembleRelease`；生产密钥放本机安全位置，不放入仓库。
+- **CI 正式包**（GitHub Actions）：在仓库 Settings → Secrets and variables → Actions 配置四个 secrets：
+  - `ANDROID_KEYSTORE_BASE64` — keystore 的 base64 内容（如 `base64 -w0 release.keystore`）
+  - `KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`
+  
+  `.github/workflows/android-ci.yml` 会在 `ANDROID_KEYSTORE_BASE64` 存在时自动解码 keystore 并注入上述环境变量；未配置时跳过该步，`assembleRelease` 仍用 debug 签名（内测 CI 产物）。
 
 ## 2. 自动化测试
 

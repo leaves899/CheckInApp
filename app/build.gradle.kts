@@ -22,10 +22,30 @@ android {
         }
     }
 
-    // Local/dev release installs: sign with the debug keystore when no production
-    // signingConfig is supplied. Never commit production keystores or passwords.
+    // Release signing: use a production keystore when supplied via environment
+    // variables (local release machine or CI secrets); otherwise fall back to
+    // the debug keystore for internal builds. Keystores/passwords are NEVER
+    // committed; see docs/release-checklist.md for how to configure this.
+    val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+    val releaseKeystorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+    val hasProductionSigning = !releaseKeystorePath.isNullOrBlank() &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        file(releaseKeystorePath).isFile
+
     signingConfigs {
         getByName("debug")
+        if (hasProductionSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -34,7 +54,11 @@ android {
             // is present so enabling minify later only requires flipping this flag.
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasProductionSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

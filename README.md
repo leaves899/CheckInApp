@@ -33,7 +33,7 @@
 ### 本地 release（debug 签名）vs 商店正式包
 
 - **内测 / 本地交付**：直接 `assembleRelease`，得到 debug 签名的 release 变体 APK，可安装到已允许未知来源/调试设备。**不是** Google Play 上架包。
-- **正式商店签名包**：在本机或 CI 注入生产 keystore（`storeFile` / 密码等），在 `app/build.gradle.kts` 增加独立 `signingConfigs.create("release")` 并绑定到 `buildTypes.release`。**永远不要**把 keystore、密码或 `local.properties` 提交进 Git。
+- **正式商店签名包**：`app/build.gradle.kts` 会读取环境变量 `RELEASE_KEYSTORE_PATH` / `RELEASE_KEYSTORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`——全部提供且 keystore 存在时自动用生产签名，否则回退 debug 签名。**永远不要**把 keystore、密码或 `local.properties` 提交进 Git；CI 可用 secrets（`ANDROID_KEYSTORE_BASE64` 等）注入，详见 [docs/release-checklist.md](docs/release-checklist.md)。
 
 Unix / macOS：
 
