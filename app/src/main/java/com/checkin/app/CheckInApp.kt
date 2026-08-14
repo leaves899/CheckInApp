@@ -5,6 +5,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.checkin.app.data.initializer.DefaultTemplateInitializer
 import com.checkin.app.data.backup.AutoBackupScheduler
+import com.checkin.app.data.crash.CrashLogRecorder
 import com.checkin.app.data.database.dao.ReminderSettingDao
 import com.checkin.app.data.model.ReminderSetting
 import com.checkin.app.data.prefs.LanguageRepository
@@ -38,9 +39,13 @@ class CheckInApp : Application() {
     @Inject
     lateinit var autoBackupScheduler: AutoBackupScheduler
 
+    @Inject
+    lateinit var crashLogRecorder: CrashLogRecorder
+
     override fun onCreate() {
         super.onCreate()
         defaultTemplateInitializer.initializeIfNeeded()
+        crashLogRecorder.install()
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             val setting = reminderSettingDao.getReminderSettingOnce() ?: ReminderSetting(
                 morningTime = "08:00",

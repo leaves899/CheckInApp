@@ -297,6 +297,15 @@
 - 回归：`AchievementCalculatorScaleTest`（500 条记录：50 个完美周 / 250 天连续 / 全成就计算完成）
 - 单测 +3；测试基线：**40 套件 287 用例** × debug/release
 
+
+### R37 本地崩溃日志
+- `CrashLogFormatter`（纯逻辑）：崩溃日志文件名/格式化（时间/线程/异常/堆栈，堆栈截断）/保留策略
+- `CrashLogRecorder`：安装为默认未捕获异常处理器（幂等），崩溃时写入 filesDir/crash-logs/
+  保留最近 10 份，随后交回原处理器；`CheckInApp.onCreate` 安装
+- 设置：新增“🛠️ 崩溃日志”项（数量 + 查看对话框 + 清除）
+- 单测 +8：CrashLogFormatter 5（文件名/格式/截断/保留）+ CrashLogRecorder 3（Robolectric 写文件/保留/清除）
+- 测试基线：**42 套件 295 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

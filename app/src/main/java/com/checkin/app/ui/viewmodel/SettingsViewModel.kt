@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.backup.AutoBackupScheduler
 import com.checkin.app.data.backup.BackupService
+import com.checkin.app.data.crash.CrashLogRecorder
 import com.checkin.app.data.database.dao.ReminderSettingDao
 import com.checkin.app.domain.backup.EncryptedBackupCodec
 import com.checkin.app.data.prefs.CycleRepository
@@ -51,6 +52,7 @@ class SettingsViewModel @Inject constructor(
     private val languageRepository: LanguageRepository,
     private val cycleRepository: CycleRepository,
     private val autoBackupScheduler: AutoBackupScheduler,
+    private val crashLogRecorder: CrashLogRecorder,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -91,6 +93,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _biometricLockEnabled = MutableStateFlow(false)
     val biometricLockEnabled: StateFlow<Boolean> = _biometricLockEnabled.asStateFlow()
+
+    private val _crashLogCount = MutableStateFlow(0)
+    val crashLogCount: StateFlow<Int> = _crashLogCount.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -146,6 +151,21 @@ class SettingsViewModel @Inject constructor(
             context.settingsDataStore.edit { it[BIOMETRIC_LOCK_KEY] = enabled }
             _biometricLockEnabled.value = enabled
         }
+    }
+
+    /** 刷新崩溃日志数量。 */
+    fun refreshCrashLogs() {
+        _crashLogCount.value = crashLogRecorder.crashLogFiles().size
+    }
+
+    /** 崩溃日志合并内容（最新在前）。 */
+    fun crashLogContents(): String = crashLogRecorder.crashLogFiles()
+        .joinToString("\n---\n") { it.readText() }
+
+    /** 清除崩溃日志。 */
+    fun clearCrashLogs() {
+        crashLogRecorder.clear()
+        refreshCrashLogs()
     }
 
     /** 设置加密备份密码（空 = 关闭加密，自动备份写明文）。 */

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -327,6 +328,28 @@ fun SettingsScreen(
                 onClick = { importLauncher.launch(arrayOf("application/json", "text/json")) }
             )
 
+            Spacer(modifier = Modifier.height(8.dp))
+            // 本地崩溃日志（v2.2）
+            val crashLogCount by viewModel.crashLogCount.collectAsState()
+            var showCrashLogs by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { viewModel.refreshCrashLogs() }
+            SettingsButtonItem(
+                title = "🛠️ 崩溃日志",
+                subtitle = if (crashLogCount > 0) "共 $crashLogCount 条本地崩溃记录" else "暂无崩溃记录",
+                onClick = { showCrashLogs = true }
+            )
+            if (showCrashLogs) {
+                CrashLogDialog(
+                    contents = viewModel.crashLogContents(),
+                    count = crashLogCount,
+                    onClear = {
+                        viewModel.clearCrashLogs()
+                        showCrashLogs = false
+                    },
+                    onDismiss = { showCrashLogs = false }
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
             Text("关于", style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
             Spacer(modifier = Modifier.height(12.dp))
@@ -588,6 +611,43 @@ private fun EncryptedImportDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}
+
+/** 崩溃日志查看对话框。 */
+@Composable
+private fun CrashLogDialog(
+    contents: String,
+    count: Int,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🛠️ 崩溃日志（$count 条）") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+            ) {
+                if (contents.isBlank()) {
+                    Text("暂无崩溃记录", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
+                } else {
+                    Text(
+                        text = contents,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextPrimary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        },
+        dismissButton = {
+            TextButton(onClick = onClear) { Text("清除", color = AppColors.Error) }
         }
     )
 }
