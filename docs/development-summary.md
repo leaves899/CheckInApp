@@ -89,6 +89,17 @@
 - 单测 +18：迁移 4→5、GoalProgressCalculator 7、BackupCodec goals 3、GoalViewModel 7
 - 测试基线：**19 套件 174 用例** × debug/release
 
+
+### R16 成就徽章
+- `AchievementCalculator`（纯逻辑）：9 枚徽章全部由现有数据派生（无需持久化）——
+  首次打卡 / 累计 10/50/100 次 / 最长连续 3/7/30 天 / 完美一周 / 目标达成；
+  内部实现历史最长连续（跳过休息日、断档重置）与完美周计数（ISO 周分组、训练日全完成）
+- `AchievementViewModel`：组合任务/打卡/目标数据计算解锁状态，数据变更信号驱动重载
+- UI：统计页新增“🏆 成就”区块（徽章网格，已解锁高亮/未解锁上锁 + 解锁计数）
+- `RecordRepository.getAllRecordsOnce()`（成就聚合数据源）
+- 单测 +11：AchievementCalculator 9（空数据/首次/次数/连续/断档/完美周/目标）+ AchievementViewModel 2
+- 测试基线：**21 套件 185 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

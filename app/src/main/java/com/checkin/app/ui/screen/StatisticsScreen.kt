@@ -32,10 +32,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.checkin.app.ui.component.AchievementSection
 import com.checkin.app.ui.component.GoalSection
 import com.checkin.app.ui.component.VicoCompletionRateLineChart
 import com.checkin.app.ui.component.VicoProjectProgressBarChart
 import com.checkin.app.ui.theme.AppColors
+import com.checkin.app.ui.viewmodel.AchievementViewModel
 import com.checkin.app.ui.viewmodel.GoalViewModel
 import com.checkin.app.ui.viewmodel.StatisticsViewModel
 
@@ -46,7 +48,8 @@ import com.checkin.app.ui.viewmodel.StatisticsViewModel
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel(),
-    goalViewModel: GoalViewModel = hiltViewModel()
+    goalViewModel: GoalViewModel = hiltViewModel(),
+    achievementViewModel: AchievementViewModel = hiltViewModel()
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("本周", "本月")
@@ -112,6 +115,11 @@ fun StatisticsScreen(
 
         // 训练目标（v1.3）
         GoalSection(goalViewModel)
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 成就徽章（v1.3）
+        AchievementSection(achievementViewModel)
 
         Spacer(modifier = Modifier.height(16.dp))
 
