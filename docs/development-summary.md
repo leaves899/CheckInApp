@@ -66,6 +66,14 @@
 - 单测 +6：TemplateShareFormatterTest 新套件（标题补全/不重复/描述附注/空描述/内容保留/节序）
 - 测试基线：**17 套件 156 用例** × debug/release
 
+
+### R14 v1.2 里程碑收尾
+- 版本 bump **1.2.0 / versionCode 4**（build.gradle.kts、设置页关于、README、release-checklist、AGENTS.md 同步）
+- v1.2 里程碑交付（R7–R13）：模板编辑器防抖 / 补卡 / 备注照片(DB v4) / TIMER 计时任务+自定义单位 /
+  批量打卡（一键全勾+连续补打）/ 多模板并行 / 模板分享
+- 测试基线：**17 套件 156 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
+- 下一里程碑：v1.3 目标与成就（R15 起）
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
