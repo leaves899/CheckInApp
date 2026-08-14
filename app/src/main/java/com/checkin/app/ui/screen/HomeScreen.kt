@@ -151,7 +151,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .weight(1f)
             ) {
-                items(todayTasks) { task ->
+                items(todayTasks, key = { it.id }) { task ->
                     val record = todayRecords[task.id]
                     val accentColor = when (task.category) {
                         TaskCategory.STRENGTH -> AppColors.RingPrimary

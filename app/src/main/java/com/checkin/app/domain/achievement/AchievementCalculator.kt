@@ -103,6 +103,8 @@ object AchievementCalculator {
         records: List<CheckInRecord>
     ): Int {
         if (records.isEmpty()) return 0
+        // 性能优化（v2.2 R36）：按日期分组一次，避免逐日全量过滤 records
+        val recordsByDate = records.groupBy { it.date }
         val byWeek = records
             .map { LocalDate.parse(it.date) }
             .distinct()
@@ -117,7 +119,7 @@ object AchievementCalculator {
                 val stats = StatsCalculator.calculateDailyStats(
                     date,
                     tasksByDay,
-                    records.filter { it.date == date.toString() }
+                    recordsByDate[date.toString()].orEmpty()
                 )
                 stats.totalTasks == 0 || stats.completionRate >= 1f
             }

@@ -200,7 +200,7 @@ fun TemplateScreen(
             }
         } else {
             LazyColumn {
-                items(templates) { template ->
+                items(templates, key = { it.id }) { template ->
                     TemplateCard(
                         template = template,
                         onClick = { onEditTemplate(template.id) },

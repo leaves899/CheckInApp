@@ -288,6 +288,15 @@
 - 踩坑：Robolectric 默认 en locale → BottomNavBar 断言需 @Config(qualifiers = "zh-rCN")
 - 单测 +3；测试基线：**39 套件 284 用例** × debug/release
 
+
+### R36 性能优化
+- 构建：`gradle.properties` 开启 `org.gradle.parallel` + `org.gradle.caching`（并行任务 + 构建缓存）
+- 算法：`AchievementCalculator.countPerfectWeeks` 按日期分组一次（替代逐日全量 filter records，
+  O(days×records) → O(records)）；`bestStreakDays` 已分组
+- Compose：Home/Template 列表 `LazyColumn` 加 `key`（按 id 键控，减少重组）
+- 回归：`AchievementCalculatorScaleTest`（500 条记录：50 个完美周 / 250 天连续 / 全成就计算完成）
+- 单测 +3；测试基线：**40 套件 287 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
