@@ -2,6 +2,7 @@ package com.checkin.app.ui.screen
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -162,6 +163,17 @@ fun SettingsScreen(
                 title = "晚上提醒时间",
                 subtitle = eveningTime,
                 onClick = { showTimePicker(context, eveningTime, viewModel::setEveningTime) }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            // 测试提醒（v2.1 提醒增强）
+            SettingsButtonItem(
+                title = "📣 测试提醒",
+                subtitle = "立即发送一条提醒通知，验证通知是否正常",
+                onClick = {
+                    val intent = Intent(context, com.checkin.app.domain.reminder.ReminderReceiver::class.java)
+                        .putExtra("type", "test")
+                    context.sendBroadcast(intent)
+                }
             )
 
             Spacer(modifier = Modifier.height(24.dp))

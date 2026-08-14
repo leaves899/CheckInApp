@@ -229,6 +229,16 @@
 - 单测 +5：ThemePalettes（默认/唯一性/查找/未知/null/校验）
 - 测试基线：**33 套件 253 用例** × debug/release
 
+
+### R30 提醒增强
+- `ReminderMessageBuilder`（纯逻辑）：早晚提醒文案嵌入今日任务进度（待完成数/完成率/完成庆祝），
+  无任务与测试文案
+- `ReminderReceiver` 升级：Hilt 注入 DAO + goAsync 查询今日任务/记录 → 计算完成数 → 通知
+  （大文本样式展示完整文案）
+- UI：设置页新增“📣 测试提醒”按钮（立即发送一条测试通知验证通知链路）
+- 单测 +6：ReminderMessageBuilder（早/晚/无任务/完成庆祝/百分比/测试文案）
+- 测试基线：**34 套件 259 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
