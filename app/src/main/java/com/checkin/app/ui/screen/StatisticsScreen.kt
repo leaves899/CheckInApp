@@ -64,6 +64,8 @@ fun StatisticsScreen(
     val heatmapDays by viewModel.heatmapDays.collectAsState()
     val weeklyComparison by viewModel.weeklyComparison.collectAsState()
     val monthlyComparison by viewModel.monthlyComparison.collectAsState()
+    val monthlyReview by viewModel.monthlyReview.collectAsState()
+    val yearlyReview by viewModel.yearlyReview.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -129,6 +131,37 @@ fun StatisticsScreen(
                 title = "本月 vs 上月",
                 comparison = monthlyComparison
             )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 月年回顾（v1.3）
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = AppColors.CardBackground
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "📝 回顾",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AppColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = monthlyReview?.message ?: "暂无本月数据",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppColors.TextPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = yearlyReview?.message ?: "暂无今年数据",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppColors.TextSecondary
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

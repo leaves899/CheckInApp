@@ -119,6 +119,16 @@
 - 单测 +5：PeriodComparisonCalculator 4（周对比/回落/月对比/空数据）+ StatisticsViewModel 1
 - 测试基线：**23 套件 196 用例** × debug/release
 
+
+### R19 月年回顾
+- `ReviewGenerator`（纯逻辑）：月/年回顾汇总——完成打卡次数、完成率、最长连续、
+  数值累计、达成目标数，并生成一段可读中文摘要（含按完成率分档的鼓励语）
+- `StatisticsViewModel`：注入 GoalRepository，新增 monthlyReview / yearlyReview
+  （数据变更信号重载）
+- UI：统计页新增“📝 回顾”卡片（本月 + 今年两段摘要）
+- 单测 +6：ReviewGenerator 5（月汇总/数值累计/年覆盖/目标计数/空周期）+ StatisticsViewModel 1
+- 测试基线：**24 套件 202 用例** × debug/release（突破 200）
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

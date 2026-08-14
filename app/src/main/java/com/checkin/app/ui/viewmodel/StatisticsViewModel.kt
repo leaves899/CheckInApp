@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
+import com.checkin.app.data.repository.GoalRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.report.ReviewGenerator
+import com.checkin.app.domain.report.ReviewSummary
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.HeatmapDataMapper
 import com.checkin.app.domain.stats.HeatmapDay
@@ -27,6 +30,7 @@ import javax.inject.Inject
 class StatisticsViewModel @Inject constructor(
     private val recordRepository: RecordRepository,
     private val templateRepository: TemplateRepository,
+    private val goalRepository: GoalRepository,
     private val dataGenerationSignal: DataGenerationSignal
 ) : ViewModel() {
 
@@ -62,6 +66,14 @@ class StatisticsViewModel @Inject constructor(
     /** 本月 vs 上月对比。 */
     private val _monthlyComparison = MutableStateFlow<PeriodComparison?>(null)
     val monthlyComparison: StateFlow<PeriodComparison?> = _monthlyComparison.asStateFlow()
+
+    /** 本月回顾。 */
+    private val _monthlyReview = MutableStateFlow<ReviewSummary?>(null)
+    val monthlyReview: StateFlow<ReviewSummary?> = _monthlyReview.asStateFlow()
+
+    /** 今年回顾。 */
+    private val _yearlyReview = MutableStateFlow<ReviewSummary?>(null)
+    val yearlyReview: StateFlow<ReviewSummary?> = _yearlyReview.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -140,6 +152,13 @@ class StatisticsViewModel @Inject constructor(
             _monthlyComparison.value = PeriodComparisonCalculator.compareMonths(
                 today, tasksByDay, historyRecords
             )
+            val goals = goalRepository.getAllGoalsOnce()
+            _monthlyReview.value = ReviewGenerator.generateMonthly(
+                today, tasksByDay, historyRecords, goals, tasks
+            )
+            _yearlyReview.value = ReviewGenerator.generateYearly(
+                today, tasksByDay, historyRecords, goals, tasks
+            )
         }
     }
 
@@ -177,6 +196,8 @@ class StatisticsViewModel @Inject constructor(
         _heatmapDays.value = emptyList()
         _weeklyComparison.value = null
         _monthlyComparison.value = null
+        _monthlyReview.value = null
+        _yearlyReview.value = null
     }
 
     private fun LocalDate.dayLabel(): String = when (dayOfWeek.value) {

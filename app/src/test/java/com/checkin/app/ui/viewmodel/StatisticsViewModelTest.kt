@@ -3,6 +3,7 @@ package com.checkin.app.ui.viewmodel
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.repository.GoalRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.signal.DataGenerationSignal
@@ -35,6 +36,7 @@ class StatisticsViewModelTest {
     private lateinit var viewModel: StatisticsViewModel
     private lateinit var templateRepository: TemplateRepository
     private lateinit var recordRepository: RecordRepository
+    private lateinit var goalRepository: GoalRepository
     private lateinit var dataGenerationSignal: DataGenerationSignal
 
     private val testDispatcher = StandardTestDispatcher()
@@ -44,8 +46,9 @@ class StatisticsViewModelTest {
         Dispatchers.setMain(testDispatcher)
         templateRepository = mockk(relaxed = true)
         recordRepository = mockk(relaxed = true)
+        goalRepository = mockk(relaxed = true)
         dataGenerationSignal = DataGenerationSignal()
-        viewModel = StatisticsViewModel(recordRepository, templateRepository, dataGenerationSignal)
+        viewModel = StatisticsViewModel(recordRepository, templateRepository, goalRepository, dataGenerationSignal)
     }
 
     @After
@@ -104,6 +107,22 @@ class StatisticsViewModelTest {
 
 
 
+
+
+    @Test
+    fun review_fillsMonthlyAndYearly() = runTest {
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
+        coEvery { goalRepository.getAllGoalsOnce() } returns emptyList()
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+
+        advanceUntilIdle()
+
+        assertTrue(viewModel.monthlyReview.value != null)
+        assertTrue(viewModel.yearlyReview.value != null)
+        assertEquals(0, viewModel.monthlyReview.value!!.totalCheckIns)
+        assertTrue(viewModel.monthlyReview.value!!.message.contains("月"))
+    }
 
     @Test
     fun comparison_fillsWeeklyAndMonthly() = runTest {
