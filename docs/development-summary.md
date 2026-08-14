@@ -1,4 +1,4 @@
-# CheckInApp 开发总结（v1.3.0）
+# CheckInApp 开发总结（v2.0.0）
 
 ## v1.2 里程碑新增（2026-08-15）
 
@@ -198,6 +198,15 @@
 - 说明：R26 原计划为 Health Connect（决策点默认不做），按路线图自主决策替换为本地自动备份
 - 单测 +6：AutoBackupPolicy 4（文件名/保留策略/限额内/空）+ AutoBackupController 2（Robolectric 写文件/清理）
 - 测试基线：**31 套件 239 用例** × debug/release（达成 30+ 套件目标）
+
+
+### R27 v2.0 里程碑收尾
+- 版本 bump **2.0.0 / versionCode 6**（build.gradle.kts、设置页关于、README、release-checklist、AGENTS.md 同步）
+- v2.0 里程碑交付（R22–R26）：桌面小部件 / 多语言 / 模板导入 / 训练周期分段 / 自动备份
+  （Health Connect 为决策点默认不做，以本地自动备份替代）
+- 测试基线：**31 套件 239 用例** × debug/release 全绿（达成 30+ 套件目标）；
+  lint + assembleDebug + assembleRelease 通过
+- 下一里程碑：v2.1 健康数据与个性化（R28 起）
 
 ## v1.1 里程碑新增（2026-08-15）
 

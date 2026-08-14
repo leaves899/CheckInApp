@@ -15,7 +15,7 @@
 | Preferences | DataStore Preferences |
 | Package | `com.checkin.app` |
 | minSdk / targetSdk / compileSdk | 26 / 34 / 34 |
-| versionName / versionCode | **1.3.0** / **5** |
+| versionName / versionCode | **2.0.0** / **6** |
 | AGP / Kotlin / Gradle | 8.2.2 / 1.9.22 / 8.5 |
 | Compose compiler | 1.5.8 (BOM `2024.02.00`) |
 | CI | `.github/workflows/android-ci.yml` (`test`, `lint`, `assembleDebug`, `assembleRelease`) |
