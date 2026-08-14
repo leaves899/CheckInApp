@@ -1,5 +1,6 @@
 package com.checkin.app.ui.screen
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,6 +69,8 @@ fun StatisticsScreen(
     val monthlyComparison by viewModel.monthlyComparison.collectAsState()
     val monthlyReview by viewModel.monthlyReview.collectAsState()
     val yearlyReview by viewModel.yearlyReview.collectAsState()
+    val shareCardText by viewModel.shareCardText.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -161,6 +166,19 @@ fun StatisticsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppColors.TextSecondary
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = {
+                        val text = shareCardText ?: return@TextButton
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "分享打卡成果"))
+                    }
+                ) {
+                    Text("📤 分享成果", color = AppColors.RingPrimary)
+                }
             }
         }
 

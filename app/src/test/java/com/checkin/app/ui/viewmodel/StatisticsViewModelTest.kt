@@ -109,6 +109,21 @@ class StatisticsViewModelTest {
 
 
 
+
+    @Test
+    fun shareCardText_fillsAfterLoad() = runTest {
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
+        coEvery { goalRepository.getAllGoalsOnce() } returns emptyList()
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+
+        advanceUntilIdle()
+
+        assertTrue(viewModel.shareCardText.value != null)
+        assertTrue(viewModel.shareCardText.value!!.contains("CheckInApp 打卡分享"))
+        assertTrue(viewModel.shareCardText.value!!.contains("累计完成 0 次"))
+    }
+
     @Test
     fun review_fillsMonthlyAndYearly() = runTest {
         coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())

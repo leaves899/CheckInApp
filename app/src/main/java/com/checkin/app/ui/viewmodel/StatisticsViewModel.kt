@@ -7,8 +7,11 @@ import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.repository.GoalRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.achievement.AchievementCalculator
+import com.checkin.app.domain.goal.GoalProgressCalculator
 import com.checkin.app.domain.report.ReviewGenerator
 import com.checkin.app.domain.report.ReviewSummary
+import com.checkin.app.domain.report.ShareCardGenerator
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.HeatmapDataMapper
 import com.checkin.app.domain.stats.HeatmapDay
@@ -74,6 +77,10 @@ class StatisticsViewModel @Inject constructor(
     /** 今年回顾。 */
     private val _yearlyReview = MutableStateFlow<ReviewSummary?>(null)
     val yearlyReview: StateFlow<ReviewSummary?> = _yearlyReview.asStateFlow()
+
+    /** 成果分享卡片文本。 */
+    private val _shareCardText = MutableStateFlow<String?>(null)
+    val shareCardText: StateFlow<String?> = _shareCardText.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -159,7 +166,30 @@ class StatisticsViewModel @Inject constructor(
             _yearlyReview.value = ReviewGenerator.generateYearly(
                 today, tasksByDay, historyRecords, goals, tasks
             )
+            val achievements = AchievementCalculator.calculate(
+                tasks, tasksByDay, historyRecords, goals, today
+            )
+            _shareCardText.value = ShareCardGenerator.generate(
+                dateLabel = today.toString(),
+                weeklyRate = _weeklyCompletionRate.value,
+                streakDays = _streakDays.value,
+                totalCheckIns = historyRecords.count { it.isCompleted },
+                unlockedBadges = achievements.count { it.unlocked },
+                totalBadges = achievements.size,
+                achievedGoals = achievedGoalCount(goals, tasks, historyRecords)
+            )
         }
+    }
+
+    private fun achievedGoalCount(
+        goals: List<com.checkin.app.data.model.TrainingGoal>,
+        tasks: List<DailyTask>,
+        records: List<CheckInRecord>
+    ): Int = goals.count { goal ->
+        goal.isAchieved || GoalProgressCalculator.isAchieved(
+            GoalProgressCalculator.currentValue(goal, tasks, records),
+            goal.targetValue
+        )
     }
 
     private suspend fun recordsBetween(start: LocalDate, end: LocalDate): List<CheckInRecord> {
@@ -198,6 +228,7 @@ class StatisticsViewModel @Inject constructor(
         _monthlyComparison.value = null
         _monthlyReview.value = null
         _yearlyReview.value = null
+        _shareCardText.value = null
     }
 
     private fun LocalDate.dayLabel(): String = when (dayOfWeek.value) {

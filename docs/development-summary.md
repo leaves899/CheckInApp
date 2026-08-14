@@ -129,6 +129,15 @@
 - 单测 +6：ReviewGenerator 5（月汇总/数值累计/年覆盖/目标计数/空周期）+ StatisticsViewModel 1
 - 测试基线：**24 套件 202 用例** × debug/release（突破 200）
 
+
+### R20 分享卡片
+- `ShareCardGenerator`（纯逻辑）：打卡成果 → 可分享文本卡片（emoji 指标：本周完成率/连续打卡/
+  累计完成/徽章解锁/目标达成 + 应用署名）
+- `StatisticsViewModel`：新增 shareCardText（复用成就/目标/周完成率计算，数据变更信号重载）
+- UI：统计页回顾卡片内新增“📤 分享成果”按钮（ACTION_SEND text/plain 系统分享）
+- 单测 +4：ShareCardGenerator 3（全指标/零值省略/无徽章行）+ StatisticsViewModel 1
+- 测试基线：**25 套件 206 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
