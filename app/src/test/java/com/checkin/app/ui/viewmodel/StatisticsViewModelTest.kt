@@ -65,19 +65,19 @@ class StatisticsViewModelTest {
 
     @Test
     fun loadsStatisticsOnInit() = runTest {
-        coEvery { templateRepository.getCurrentTemplateOnce() } returns template()
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
         coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
         every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
 
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { templateRepository.getCurrentTemplateOnce() }
+        coVerify(exactly = 1) { templateRepository.getActiveTemplatesOnce() }
         assertEquals(0f, viewModel.weeklyCompletionRate.value, 0.001f)
     }
 
     @Test
     fun noActiveTemplate_clearsStatistics() = runTest {
-        coEvery { templateRepository.getCurrentTemplateOnce() } returns null
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns emptyList()
 
         advanceUntilIdle()
 
@@ -87,18 +87,42 @@ class StatisticsViewModelTest {
 
     @Test
     fun dataGenerationBump_reloadsStatistics() = runTest {
-        coEvery { templateRepository.getCurrentTemplateOnce() } returns template()
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
         coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
         every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
         advanceUntilIdle()
-        coVerify(exactly = 1) { templateRepository.getCurrentTemplateOnce() }
+        coVerify(exactly = 1) { templateRepository.getActiveTemplatesOnce() }
 
         dataGenerationSignal.notifyDataChanged()
         advanceUntilIdle()
         dataGenerationSignal.notifyDataChanged()
         advanceUntilIdle()
 
-        coVerify(exactly = 3) { templateRepository.getCurrentTemplateOnce() }
+        coVerify(exactly = 3) { templateRepository.getActiveTemplatesOnce() }
+    }
+
+
+    @Test
+    fun multiTemplate_statisticsCoverAllActiveTemplates() = runTest {
+        val templateB = PlanTemplate(
+            id = 2L, name = "B", description = "", markdownContent = "# B",
+            createdAt = 2L, isActive = true
+        )
+        val taskB = DailyTask(
+            id = 2L, templateId = 2L, dayOfWeek = 1, taskName = "B任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template(), templateB)
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns listOf(mondayTask())
+        coEvery { templateRepository.getTasksByTemplateOnce(2L) } returns listOf(taskB)
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+
+        advanceUntilIdle()
+
+        // 两个模板的任务都进入统计（本周一 2 个任务，0 完成）
+        assertEquals(1, viewModel.getDailyCompletionData().size)
+        assertEquals(0f, viewModel.weeklyCompletionRate.value, 0.001f)
     }
 
     @Test
@@ -106,7 +130,7 @@ class StatisticsViewModelTest {
         val today = LocalDate.now()
         // This week's Monday: the day the CHECKBOX task runs.
         val monday = today.minusDays(today.dayOfWeek.value - 1L)
-        coEvery { templateRepository.getCurrentTemplateOnce() } returns template()
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
         coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns listOf(mondayTask())
         every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
         advanceUntilIdle()

@@ -5,6 +5,7 @@ import com.checkin.app.data.database.dao.PlanTemplateDao
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,6 +29,10 @@ class TemplateRepository @Inject constructor(
     fun getCurrentTemplate(): Flow<PlanTemplate?> = templateDao.getCurrentTemplate()
 
     suspend fun getCurrentTemplateOnce(): PlanTemplate? = templateDao.getCurrentTemplateOnce()
+
+    /** 一次性获取全部启用模板（多模板并行时使用）。 */
+    suspend fun getActiveTemplatesOnce(): List<PlanTemplate> =
+        templateDao.getActiveTemplates().first()
 
     /**
      * 获取所有模板
@@ -59,9 +64,16 @@ class TemplateRepository @Inject constructor(
         templateDao.update(template)
     }
 
+    /**
+     * 启用模板（多模板并行：不清除其他已启用模板）。
+     */
     suspend fun activateTemplate(templateId: Long) {
-        templateDao.deactivateAll()
         templateDao.activate(templateId)
+    }
+
+    /** 停用单个模板。 */
+    suspend fun deactivateTemplate(templateId: Long) {
+        templateDao.deactivate(templateId)
     }
 
     /**

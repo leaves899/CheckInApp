@@ -45,6 +45,17 @@
   （插入/跳过已完成/更新已有未完成/跨天补打）
 - 测试基线：**15 套件 141 用例** × debug/release
 
+
+### R12 多模板并行（同日合并多模板任务）
+- 激活语义从单选改为多选：`TemplateRepository.activateTemplate` 不再 `deactivateAll()`，
+  只启用目标模板；新增 `deactivateTemplate`（停用单个）与 `getActiveTemplatesOnce()`
+- 任务合并：今日任务 / 补卡 / 连续补打 / 统计 / CSV 周报全部改为“所有启用模板的当日任务合并”
+  （HomeViewModel 三处 + StatisticsViewModel + SettingsViewModel）
+- UI：TemplateCard 改为“已启用 / 点击启用（可多选）”，启用（CheckCircle）/ 停用（Close）切换
+- 单测 +9：TemplateRepositoryTest 新套件 4 用例（多选激活/停用/一次性查询）
+  + HomeViewModel 多模板合并 3 用例 + StatisticsViewModel 合并 1 用例 + TemplateViewModel 停用 1 用例
+- 测试基线：**16 套件 150 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

@@ -190,8 +190,11 @@ class SettingsViewModel @Inject constructor(
     private suspend fun buildWeeklyReportCsv(): String {
         val today = LocalDate.now()
         val weekStart = today.minusDays(today.dayOfWeek.value - 1L)
-        val template = templateRepository.getCurrentTemplateOnce()
-        val tasks = template?.let { templateRepository.getTasksByTemplateOnce(it.id) } ?: emptyList()
+        // 多模板并行：周报覆盖所有启用模板的任务
+        val templates = templateRepository.getActiveTemplatesOnce()
+        val tasks = templates.flatMap { template ->
+            templateRepository.getTasksByTemplateOnce(template.id)
+        }
         val tasksByDay = tasks.groupBy { it.dayOfWeek }
         val records = recordRepository
             .getRecordsByDateRange(weekStart.toString(), weekStart.plusDays(6).toString())

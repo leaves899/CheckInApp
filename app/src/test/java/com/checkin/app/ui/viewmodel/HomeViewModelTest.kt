@@ -53,7 +53,7 @@ class HomeViewModelTest {
         recordRepository = mockk(relaxed = true)
         dataGenerationSignal = DataGenerationSignal()
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
-        every { templateRepository.getCurrentTemplate() } returns flowOf(null)
+        every { templateRepository.getActiveTemplates() } returns flowOf(emptyList())
         viewModel = HomeViewModel(templateRepository, recordRepository, dataGenerationSignal, clock)
     }
 
@@ -225,7 +225,7 @@ class HomeViewModelTest {
         )
         val taskB = taskA.copy(id = 2L, taskName = "导入后任务")
 
-        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(template))
         every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
         advanceUntilIdle()
         assertEquals(listOf("深蹲"), viewModel.todayTasks.value.map { it.taskName })
@@ -248,7 +248,7 @@ class HomeViewModelTest {
             id = 1L, name = "T", description = "", markdownContent = "# T",
             createdAt = 1L, isActive = true
         )
-        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(template))
         every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(emptyList())
         advanceUntilIdle()
 
@@ -259,7 +259,7 @@ class HomeViewModelTest {
 
         // One subscription for the initial emission plus one fresh subscription
         // per bump.
-        verify(exactly = 3) { templateRepository.getCurrentTemplate() }
+        verify(exactly = 3) { templateRepository.getActiveTemplates() }
         verify(exactly = 3) { templateRepository.getTasksByTemplateAndDay(1L, 1) }
     }
 
@@ -279,7 +279,7 @@ class HomeViewModelTest {
             id = 5L, taskId = 1L, date = past.toString(), value = null,
             note = null, completedAt = 1L, isCompleted = true
         )
-        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(template))
         every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(task))
         every { recordRepository.getRecordsByDate(past.toString()) } returns flowOf(listOf(existing))
 
@@ -302,7 +302,7 @@ class HomeViewModelTest {
             taskType = "CHECKBOX", unit = null, targetValue = null,
             sortOrder = 0, description = null
         )
-        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(template))
         every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(task))
         every { recordRepository.getRecordsByDate(past.toString()) } returns flowOf(emptyList())
         coEvery { recordRepository.getRecordByTaskAndDate(1L, past.toString()) } returns null
@@ -334,7 +334,7 @@ class HomeViewModelTest {
             taskType = "CHECKBOX", unit = null, targetValue = null,
             sortOrder = 0, description = null
         )
-        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(template))
         every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(task))
         every { recordRepository.getRecordsByDate(past.toString()) } returns flowOf(emptyList())
         val existing = CheckInRecord(
@@ -359,7 +359,7 @@ class HomeViewModelTest {
     @Test
     fun clearMakeUpState_resetsMakeUpData() = runTest {
         val past = LocalDate.of(2024, 5, 27)
-        every { templateRepository.getCurrentTemplate() } returns flowOf(null)
+        every { templateRepository.getActiveTemplates() } returns flowOf(emptyList())
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
 
         viewModel.loadMakeUpDay(past)
@@ -505,7 +505,7 @@ class HomeViewModelTest {
             taskType = "NUMBER", unit = "km", targetValue = 5,
             sortOrder = 0, description = null
         )
-        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(template))
         every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(mondayTask))
         // 周日（6/2，dayOfWeek=7）无任务 → 跳过
         every { templateRepository.getTasksByTemplateAndDay(1L, 7) } returns flowOf(emptyList())
@@ -528,6 +528,103 @@ class HomeViewModelTest {
             })
         }
         assertEquals(2, viewModel.lastBatchCount.value)
+    }
+
+
+    @Test
+    fun multiTemplate_todayTasksMergedAcrossActiveTemplates() = runTest {
+        val templateA = PlanTemplate(
+            id = 1L, name = "A", description = "", markdownContent = "# A",
+            createdAt = 1L, isActive = true
+        )
+        val templateB = PlanTemplate(
+            id = 2L, name = "B", description = "", markdownContent = "# B",
+            createdAt = 2L, isActive = true
+        )
+        val taskA = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "A任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val taskB = DailyTask(
+            id = 2L, templateId = 2L, dayOfWeek = 1, taskName = "B任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(templateA, templateB))
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
+        every { templateRepository.getTasksByTemplateAndDay(2L, 1) } returns flowOf(listOf(taskB))
+
+        advanceUntilIdle()
+
+        assertEquals(listOf("A任务", "B任务"), viewModel.todayTasks.value.map { it.taskName })
+    }
+
+    @Test
+    fun multiTemplate_makeUpTasksMergedAcrossActiveTemplates() = runTest {
+        val past = LocalDate.of(2024, 5, 27) // 周一
+        val templateA = PlanTemplate(
+            id = 1L, name = "A", description = "", markdownContent = "# A",
+            createdAt = 1L, isActive = true
+        )
+        val templateB = PlanTemplate(
+            id = 2L, name = "B", description = "", markdownContent = "# B",
+            createdAt = 2L, isActive = true
+        )
+        val taskA = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "A任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val taskB = DailyTask(
+            id = 2L, templateId = 2L, dayOfWeek = 1, taskName = "B任务",
+            taskType = "NUMBER", unit = "km", targetValue = 5,
+            sortOrder = 0, description = null
+        )
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(templateA, templateB))
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
+        every { templateRepository.getTasksByTemplateAndDay(2L, 1) } returns flowOf(listOf(taskB))
+        every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
+
+        viewModel.loadMakeUpDay(past)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.makeUpTasks.value.size)
+        assertEquals(listOf("A任务", "B任务"), viewModel.makeUpTasks.value.map { it.taskName })
+    }
+
+    @Test
+    fun multiTemplate_completeAllCoversMergedTasks() = runTest {
+        val templateA = PlanTemplate(
+            id = 1L, name = "A", description = "", markdownContent = "# A",
+            createdAt = 1L, isActive = true
+        )
+        val templateB = PlanTemplate(
+            id = 2L, name = "B", description = "", markdownContent = "# B",
+            createdAt = 2L, isActive = true
+        )
+        val taskA = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "A任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val taskB = DailyTask(
+            id = 2L, templateId = 2L, dayOfWeek = 1, taskName = "B任务",
+            taskType = "NUMBER", unit = "个", targetValue = 20,
+            sortOrder = 0, description = null
+        )
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(templateA, templateB))
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
+        every { templateRepository.getTasksByTemplateAndDay(2L, 1) } returns flowOf(listOf(taskB))
+        advanceUntilIdle()
+        // init 链跑完后 seed 合并结果，再一键全勾
+        viewModel.seedTodayState(listOf(taskA, taskB), emptyMap())
+        coEvery { recordRepository.insertRecord(any()) } returns 1L
+
+        viewModel.completeAllToday()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { recordRepository.insertRecord(any()) }
     }
 
     @Test

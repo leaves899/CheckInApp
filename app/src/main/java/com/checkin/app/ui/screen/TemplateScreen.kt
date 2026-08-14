@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
@@ -137,7 +138,14 @@ fun TemplateScreen(
                     TemplateCard(
                         template = template,
                         onClick = { onEditTemplate(template.id) },
-                        onActivate = { viewModel.activateTemplate(template) },
+                        onActivate = {
+                            // 多模板并行：启用/停用切换，互不影响
+                            if (template.isActive) {
+                                viewModel.deactivateTemplate(template)
+                            } else {
+                                viewModel.activateTemplate(template)
+                            }
+                        },
                         onDelete = { viewModel.deleteTemplate(template) }
                     )
                 }
@@ -186,18 +194,27 @@ fun TemplateCard(
                     color = AppColors.TextSecondary
                 )
                 Text(
-                    text = if (template.isActive) "当前计划" else "点击右侧切换为当前计划",
+                    text = if (template.isActive) "已启用" else "点击启用（可多选）",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (template.isActive) AppColors.RingPrimary else AppColors.TextSecondary
                 )
             }
 
-            if (!template.isActive) {
+            // 多模板并行：启用（CheckCircle）/ 停用（Close）切换
+            if (template.isActive) {
+                IconButton(onClick = onActivate) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "停用模板",
+                        tint = AppColors.TextSecondary
+                    )
+                }
+            } else {
                 IconButton(onClick = onActivate) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "设为当前计划",
-                        tint = AppColors.TextSecondary
+                        contentDescription = "启用模板",
+                        tint = AppColors.RingPrimary
                     )
                 }
             }

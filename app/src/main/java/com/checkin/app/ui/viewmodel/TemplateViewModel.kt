@@ -151,7 +151,21 @@ class TemplateViewModel @Inject constructor(
                 _isLoading.value = true
                 templateRepository.activateTemplate(template.id)
             } catch (e: Exception) {
-                _error.value = "切换模板失败: ${e.message}"
+                _error.value = "启用模板失败: " + e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /** 停用模板（多模板并行：不影响其他已启用模板）。 */
+    fun deactivateTemplate(template: PlanTemplate) {
+        viewModelScope.launch {
+            try {
+                _isLoading.value = true
+                templateRepository.deactivateTemplate(template.id)
+            } catch (e: Exception) {
+                _error.value = "停用模板失败: " + e.message
             } finally {
                 _isLoading.value = false
             }

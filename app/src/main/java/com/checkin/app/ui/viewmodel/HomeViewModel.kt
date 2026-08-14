@@ -12,6 +12,7 @@ import com.checkin.app.domain.checkin.CheckInLogic
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,16 +87,24 @@ class HomeViewModel @Inject constructor(
             // backup imports instead of relying on flow invalidation alone.
             dataGenerationSignal.version
                 .flatMapLatest {
-                    templateRepository.getCurrentTemplate()
-                        .flatMapLatest { template ->
-                            if (template == null) {
-                                flowOf(emptyList<DailyTask>() to emptyList<CheckInRecord>())
+                    // 多模板并行：今日任务 = 所有启用模板的当日任务合并
+                    templateRepository.getActiveTemplates()
+                        .flatMapLatest { templates ->
+                            val tasksFlow: Flow<List<DailyTask>> = if (templates.isEmpty()) {
+                                flowOf(emptyList())
                             } else {
                                 combine(
-                                    templateRepository.getTasksByTemplateAndDay(template.id, dayOfWeek),
-                                    recordRepository.getRecordsByDate(dateString)
-                                ) { tasks, records -> tasks to records }
+                                    templates.map { template ->
+                                        templateRepository.getTasksByTemplateAndDay(template.id, dayOfWeek)
+                                    }
+                                ) { taskLists ->
+                                    taskLists.flatMap { it.toList() }
+                                }
                             }
+                            combine(
+                                tasksFlow,
+                                recordRepository.getRecordsByDate(dateString)
+                            ) { tasks, records -> tasks to records }
                         }
                 }
                 .collect { (tasks, records) ->
@@ -178,10 +187,11 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadMakeUpDayInternal(date: LocalDate) {
-        val template = templateRepository.getCurrentTemplate().first()
-        val tasks = template?.let {
-            templateRepository.getTasksByTemplateAndDay(it.id, date.dayOfWeek.value).first()
-        } ?: emptyList()
+        val templates = templateRepository.getActiveTemplates().first()
+        val tasks = mutableListOf<DailyTask>()
+        for (template in templates) {
+            tasks += templateRepository.getTasksByTemplateAndDay(template.id, date.dayOfWeek.value).first()
+        }
         val records = recordRepository.getRecordsByDate(date.toString()).first()
         _makeUpTasks.value = tasks
         _makeUpRecords.value = records.associateBy { it.taskId }
@@ -222,14 +232,18 @@ class HomeViewModel @Inject constructor(
      */
     fun batchMakeUpForRange(days: Int) {
         viewModelScope.launch {
-            val template = templateRepository.getCurrentTemplate().first() ?: return@launch
+            val templates = templateRepository.getActiveTemplates().first()
+            if (templates.isEmpty()) return@launch
             val today = todayDate()
             var total = 0
             for (offset in 0 until days) {
                 val date = today.minusDays(offset.toLong())
-                val tasks = templateRepository
-                    .getTasksByTemplateAndDay(template.id, date.dayOfWeek.value)
-                    .first()
+                val tasks = mutableListOf<DailyTask>()
+                for (template in templates) {
+                    tasks += templateRepository
+                        .getTasksByTemplateAndDay(template.id, date.dayOfWeek.value)
+                        .first()
+                }
                 if (tasks.isEmpty()) continue
                 val existingByTask = recordRepository
                     .getRecordsByDate(date.toString())

@@ -66,13 +66,17 @@ class StatisticsViewModel @Inject constructor(
     private fun loadStatistics() {
         viewModelScope.launch {
             val today = LocalDate.now()
-            val currentTemplate = templateRepository.getCurrentTemplateOnce()
-            if (currentTemplate == null) {
+            // 多模板并行：统计覆盖所有启用模板的任务
+            val templates = templateRepository.getActiveTemplatesOnce()
+            if (templates.isEmpty()) {
                 clearStatistics()
                 return@launch
             }
 
-            val tasks = templateRepository.getTasksByTemplateOnce(currentTemplate.id)
+            val tasks = mutableListOf<DailyTask>()
+            for (template in templates) {
+                tasks += templateRepository.getTasksByTemplateOnce(template.id)
+            }
             val tasksByDay = tasks.groupBy { it.dayOfWeek }
 
             val weekStart = today.minusDays(today.dayOfWeek.value.toLong() - 1)

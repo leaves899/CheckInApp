@@ -162,6 +162,17 @@ class TemplateViewModelTest {
         assertTrue(viewModel.canSave.value)
     }
 
+
+    @Test
+    fun deactivateTemplate_callsRepository() = runTest {
+        coEvery { templateRepository.deactivateTemplate(1L) } returns Unit
+
+        viewModel.deactivateTemplate(sampleTemplate)
+        advanceUntilIdle()
+
+        coVerify { templateRepository.deactivateTemplate(1L) }
+    }
+
     @Test
     fun saveFromEditor_createsAndActivates() = runTest {
         viewModel.initNewTemplate()
