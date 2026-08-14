@@ -1,4 +1,4 @@
-# CheckInApp 开发总结（v2.2.0）
+# CheckInApp 开发总结（v2.3.0）
 
 ## v1.2 里程碑新增（2026-08-15）
 
@@ -374,6 +374,14 @@
   与 R24 导入 / R43 二维码形成生态闭环，亦为迁移就绪）
 - 单测 +5：TemplateFileNaming（保留/替换/截断/空回退/扩展名）
 - 测试基线：**53 套件 336 用例** × debug/release
+
+
+### R46 v2.3 里程碑收尾
+- 版本 bump **2.3.0 / versionCode 9**（build.gradle.kts、设置页关于、README、release-checklist、AGENTS.md 同步）
+- v2.3 里程碑交付（R42–R45）：图片分享卡片 / 模板二维码(ZXing) / 数据导出增强 / 模板导出 .md
+  （多设备迁移为决策点，以模板 .md 导出替代）
+- 测试基线：**53 套件 336 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
+- 下一里程碑：v3.0 智能与云（R47 起）
 
 ## v1.1 里程碑新增（2026-08-15）
 
