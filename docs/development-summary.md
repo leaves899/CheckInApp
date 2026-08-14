@@ -1,6 +1,22 @@
-# CheckInApp 开发总结（v1.0.1）
+# CheckInApp 开发总结（v1.1.0）
 
-## 已实现功能
+## v1.1 里程碑新增（2026-08-15）
+
+- **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
+  校验失败不写库、apply 失败整体回滚、成功替换 5 类数据、空备份清库、恢复快照内容验证
+- **生产签名可选注入**：`app/build.gradle.kts` 读取 `RELEASE_KEYSTORE_*` 环境变量（全满足才用生产签名，
+  否则回退 debug 密钥）；CI 支持 `ANDROID_KEYSTORE_BASE64` secrets 自动注入（未配置则跳过）；
+  密钥永不入库；README/release-checklist 已文档化
+- **导入后强制刷新**：新增全局 `DataGenerationSignal`（单例计数器），备份导入成功后广播；
+  Home 用 `flatMapLatest` 重订阅 Room 链强制重读，Statistics 改为信号驱动逐次重载
+- **统计图表升级 Vico 1.15.0**：完成率折线图 + 项目进步柱状图（新 Chart API）；
+  `ChartDataMapper` 纯逻辑映射（索引→X、完成率钳制、百分比格式化）；
+  旧 Canvas 手绘实现保留在 git 历史（回退方案）
+- **CSV 周报导出**：`CsvReportGenerator`（RFC 4180 转义、休息日跳过、CHECKBOX/NUMBER 明细）；
+  设置页"导出周报"按钮（SAF CreateDocument）
+- 版本 **1.1.0 / versionCode 3**；单测 14 套件 99 用例 × debug/release 全绿
+
+## 已实现功能（v1.0.1 及以前）
 
 ### 1. 项目基础
 - Kotlin + Jetpack Compose + Material 3 + Hilt + Room（DB version 3，含 `1→2`、`2→3` Migration）

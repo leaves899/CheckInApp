@@ -1,4 +1,4 @@
-# Backlog（v1.0.1 之后）
+# Backlog（v1.1.0 已完成，v1.2 进行中）
 
 按优先级排序。本次 v1.0.1 聚焦 CI、测试、备份安全、模板编辑体验与文档同步。
 
@@ -39,6 +39,8 @@
 | v1.1 | R3 | 导入后强制刷新（全局 DataGenerationSignal，Home 重订阅 + Statistics 重载） | ✅ 2026-08-15 |
 | v1.1 | R4 | 统计图表升级 Vico（折线+柱状；ChartDataMapper 纯逻辑 + 5 用例；旧 Canvas 保留在 git 历史作回退） | ✅ 2026-08-15 |
 | v1.1 | R5 | CSV 周报导出（CsvReportGenerator 纯逻辑 + 7 用例；设置页导出按钮） | ✅ 2026-08-15 |
+| v1.1 | R6 | 收尾：版本 bump **1.1.0 / versionCode 3** + 全量验证 + 里程碑汇报 | ✅ 2026-08-15 |
+| **v1.1** | **里程碑** | **数据安全 + 统计可视化交付完成（R1–R6）** | ✅ |
 | v1.1 | R3 | 导入后强制刷新（全局 dataGeneration 事件） | ⬜ |
 | v1.1 | R4 | 统计图表（Vico，失败回退 Canvas） | ⬜ |
 | v1.1 | R5 | CSV 周报导出 | ⬜ |
