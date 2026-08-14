@@ -262,4 +262,111 @@ class HomeViewModelTest {
         verify(exactly = 3) { templateRepository.getCurrentTemplate() }
         verify(exactly = 3) { templateRepository.getTasksByTemplateAndDay(1L, 1) }
     }
+
+    @Test
+    fun loadMakeUpDay_fillsTasksAndRecordsForSelectedDate() = runTest {
+        val past = LocalDate.of(2024, 5, 27) // 周一
+        val template = PlanTemplate(
+            id = 1L, name = "T", description = "", markdownContent = "# T",
+            createdAt = 1L, isActive = true
+        )
+        val task = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val existing = CheckInRecord(
+            id = 5L, taskId = 1L, date = past.toString(), value = null,
+            note = null, completedAt = 1L, isCompleted = true
+        )
+        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(task))
+        every { recordRepository.getRecordsByDate(past.toString()) } returns flowOf(listOf(existing))
+
+        viewModel.loadMakeUpDay(past)
+        advanceUntilIdle()
+
+        assertEquals(listOf(task), viewModel.makeUpTasks.value)
+        assertEquals(existing, viewModel.makeUpRecords.value[1L])
+    }
+
+    @Test
+    fun checkInForDate_insertsRecordForPastDate() = runTest {
+        val past = LocalDate.of(2024, 5, 27) // 周一
+        val template = PlanTemplate(
+            id = 1L, name = "T", description = "", markdownContent = "# T",
+            createdAt = 1L, isActive = true
+        )
+        val task = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(task))
+        every { recordRepository.getRecordsByDate(past.toString()) } returns flowOf(emptyList())
+        coEvery { recordRepository.getRecordByTaskAndDate(1L, past.toString()) } returns null
+        coEvery { recordRepository.insertRecord(any()) } returns 1L
+
+        viewModel.loadMakeUpDay(past)
+        advanceUntilIdle()
+        viewModel.checkInForDate(1L, past, isCompleted = true)
+        advanceUntilIdle()
+
+        coVerify {
+            recordRepository.insertRecord(match {
+                it.taskId == 1L && it.isCompleted && it.date == past.toString()
+            })
+        }
+        // 乐观更新：对话框立即反映勾选状态
+        assertTrue(viewModel.makeUpRecords.value[1L]?.isCompleted == true)
+    }
+
+    @Test
+    fun checkInForDate_updatesExistingRecordForPastDate() = runTest {
+        val past = LocalDate.of(2024, 5, 27)
+        val template = PlanTemplate(
+            id = 1L, name = "T", description = "", markdownContent = "# T",
+            createdAt = 1L, isActive = true
+        )
+        val task = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(task))
+        every { recordRepository.getRecordsByDate(past.toString()) } returns flowOf(emptyList())
+        val existing = CheckInRecord(
+            id = 9L, taskId = 1L, date = past.toString(), value = null,
+            note = null, completedAt = 1L, isCompleted = true
+        )
+        coEvery { recordRepository.getRecordByTaskAndDate(1L, past.toString()) } returns existing
+        coEvery { recordRepository.updateRecord(any()) } returns Unit
+
+        viewModel.loadMakeUpDay(past)
+        advanceUntilIdle()
+        viewModel.checkInForDate(1L, past)
+        advanceUntilIdle()
+
+        coVerify {
+            recordRepository.updateRecord(match {
+                it.id == 9L && !it.isCompleted
+            })
+        }
+    }
+
+    @Test
+    fun clearMakeUpState_resetsMakeUpData() = runTest {
+        val past = LocalDate.of(2024, 5, 27)
+        every { templateRepository.getCurrentTemplate() } returns flowOf(null)
+        every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
+
+        viewModel.loadMakeUpDay(past)
+        advanceUntilIdle()
+        viewModel.clearMakeUpState()
+
+        assertTrue(viewModel.makeUpTasks.value.isEmpty())
+        assertTrue(viewModel.makeUpRecords.value.isEmpty())
+    }
 }

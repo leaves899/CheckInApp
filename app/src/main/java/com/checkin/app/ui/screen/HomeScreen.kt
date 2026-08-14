@@ -3,23 +3,31 @@ package com.checkin.app.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.ui.component.ActivityRings
+import com.checkin.app.ui.component.MakeUpDialog
 import com.checkin.app.ui.component.TaskCard
 import com.checkin.app.ui.component.TopDateBar
 import com.checkin.app.ui.theme.AppColors
@@ -29,7 +37,7 @@ import java.time.LocalDate
 
 /**
  * 主页界面
- * 显示今日任务和打卡进度
+ * 显示今日任务和打卡进度，并提供补卡入口（最近 7 天）。
  */
 @Composable
 fun HomeScreen(
@@ -39,6 +47,15 @@ fun HomeScreen(
     val todayRecords by viewModel.todayRecords.collectAsState()
     val completionRate by viewModel.completionRate.collectAsState()
     val greeting by viewModel.greeting.collectAsState()
+
+    var showMakeUpDialog by remember { mutableStateOf(false) }
+    var makeUpDate by remember { mutableStateOf(LocalDate.now().minusDays(1)) }
+
+    LaunchedEffect(showMakeUpDialog, makeUpDate) {
+        if (showMakeUpDialog) {
+            viewModel.loadMakeUpDay(makeUpDate)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -57,6 +74,21 @@ fun HomeScreen(
             date = LocalDate.now(),
             greeting = greeting
         )
+
+        // 补卡入口
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
+        ) {
+            TextButton(onClick = {
+                makeUpDate = LocalDate.now().minusDays(1)
+                showMakeUpDialog = true
+            }) {
+                Text("⏪ 补卡", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
 
         // 活动圆环
         Box(
@@ -140,5 +172,17 @@ fun HomeScreen(
                 color = AppColors.TextSecondary
             )
         }
+    }
+
+    if (showMakeUpDialog) {
+        MakeUpDialog(
+            viewModel = viewModel,
+            selectedDate = makeUpDate,
+            onDateSelected = { makeUpDate = it },
+            onDismiss = {
+                showMakeUpDialog = false
+                viewModel.clearMakeUpState()
+            }
+        )
     }
 }

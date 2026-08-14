@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -47,6 +48,14 @@ class HomeViewModel @Inject constructor(
 
     private val _greeting = MutableStateFlow("")
     val greeting: StateFlow<String> = _greeting.asStateFlow()
+
+    /** 补卡：所选日期的任务列表（按当天星期从当前模板取）。 */
+    private val _makeUpTasks = MutableStateFlow<List<DailyTask>>(emptyList())
+    val makeUpTasks: StateFlow<List<DailyTask>> = _makeUpTasks.asStateFlow()
+
+    /** 补卡：所选日期的已有打卡记录（按 taskId）。 */
+    private val _makeUpRecords = MutableStateFlow<Map<Long, CheckInRecord>>(emptyMap())
+    val makeUpRecords: StateFlow<Map<Long, CheckInRecord>> = _makeUpRecords.asStateFlow()
 
     init {
         loadTodayData()
@@ -132,26 +141,68 @@ class HomeViewModel @Inject constructor(
     fun checkIn(taskId: Long, value: Int? = null, isCompleted: Boolean? = null) {
         viewModelScope.launch {
             val task = _todayTasks.value.firstOrNull { it.id == taskId }
-            val today = todayString()
-            val now = clock.millis()
-            val existingRecord = recordRepository.getRecordByTaskAndDate(taskId, today)
-
-            val record = CheckInLogic.buildRecord(
-                task = task,
-                taskId = taskId,
-                date = today,
-                existingRecord = existingRecord,
-                value = value,
-                isCompleted = isCompleted,
-                nowMillis = now
-            )
-
-            if (existingRecord == null) {
-                recordRepository.insertRecord(record)
-            } else {
-                recordRepository.updateRecord(record)
-            }
+            persistRecord(task, taskId, todayString(), value, isCompleted)
         }
+    }
+
+    /** 补卡：对指定历史日期打卡/取消打卡，任务来自 [makeUpTasks]。 */
+    fun checkInForDate(
+        taskId: Long,
+        date: LocalDate,
+        value: Int? = null,
+        isCompleted: Boolean? = null
+    ) {
+        viewModelScope.launch {
+            val task = _makeUpTasks.value.firstOrNull { it.id == taskId }
+            val dateString = date.toString()
+            val record = persistRecord(task, taskId, dateString, value, isCompleted)
+            // 乐观更新补卡列表，让对话框立即反映勾选状态
+            _makeUpRecords.value = _makeUpRecords.value + (taskId to record)
+        }
+    }
+
+    /** 加载指定日期的任务与已有记录（补卡对话框使用）。 */
+    fun loadMakeUpDay(date: LocalDate) {
+        viewModelScope.launch {
+            val template = templateRepository.getCurrentTemplate().first()
+            val tasks = template?.let {
+                templateRepository.getTasksByTemplateAndDay(it.id, date.dayOfWeek.value).first()
+            } ?: emptyList()
+            val records = recordRepository.getRecordsByDate(date.toString()).first()
+            _makeUpTasks.value = tasks
+            _makeUpRecords.value = records.associateBy { it.taskId }
+        }
+    }
+
+    /** 关闭补卡对话框时清理状态。 */
+    fun clearMakeUpState() {
+        _makeUpTasks.value = emptyList()
+        _makeUpRecords.value = emptyMap()
+    }
+
+    private suspend fun persistRecord(
+        task: DailyTask?,
+        taskId: Long,
+        date: String,
+        value: Int?,
+        isCompleted: Boolean?
+    ): CheckInRecord {
+        val existingRecord = recordRepository.getRecordByTaskAndDate(taskId, date)
+        val record = CheckInLogic.buildRecord(
+            task = task,
+            taskId = taskId,
+            date = date,
+            existingRecord = existingRecord,
+            value = value,
+            isCompleted = isCompleted,
+            nowMillis = clock.millis()
+        )
+        if (existingRecord == null) {
+            recordRepository.insertRecord(record)
+        } else {
+            recordRepository.updateRecord(record)
+        }
+        return record
     }
 
     fun calculateStrengthProgress(): Float = calculateCategoryProgress(TaskCategory.STRENGTH)
