@@ -358,6 +358,15 @@
 - 单测 +5：QrContent 3（合法/空白/超长）+ QrCodeGenerator 2（Robolectric 像素/空白）
 - 测试基线：**51 套件 326 用例** × debug/release
 
+
+### R44 数据导出增强
+- `DataCsvExporter`（纯逻辑，RFC 4180）：打卡记录全量 CSV（日期/任务/类型/数值/完成/备注）、
+  身体指标 CSV（日期/体重/体脂）、训练目标 CSV（标题/分类/目标值/单位/起止/达成）
+- `SettingsViewModel`：三个导出方法（SAF CreateDocument text/csv）
+- UI：设置页数据管理区新增“📊 导出打卡记录 / ⚖️ 导出身体指标 / 🎯 导出训练目标”
+- 单测 +5：DataCsvExporter（表头/转义/指标/目标/escape）
+- 测试基线：**52 套件 331 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

@@ -90,6 +90,21 @@ fun SettingsScreen(
     ) { uri ->
         uri?.let { viewModel.exportWeeklyReport(it, resolver) }
     }
+    val recordsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { viewModel.exportRecordsCsv(it, resolver) }
+    }
+    val metricsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { viewModel.exportBodyMetricsCsv(it, resolver) }
+    }
+    val goalsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { viewModel.exportGoalsCsv(it, resolver) }
+    }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> pendingImportUri = uri }
@@ -319,6 +334,34 @@ fun SettingsScreen(
                 onClick = {
                     val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
                     reportExportLauncher.launch("checkin-weekly-$stamp.csv")
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            // 数据导出增强（v2.3）
+            SettingsButtonItem(
+                title = "📊 导出打卡记录",
+                subtitle = "导出全部打卡记录 (CSV)",
+                onClick = {
+                    val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                    recordsExportLauncher.launch("checkin-records-$stamp.csv")
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsButtonItem(
+                title = "⚖️ 导出身体指标",
+                subtitle = "导出体重/体脂记录 (CSV)",
+                onClick = {
+                    val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                    metricsExportLauncher.launch("checkin-metrics-$stamp.csv")
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsButtonItem(
+                title = "🎯 导出训练目标",
+                subtitle = "导出全部训练目标 (CSV)",
+                onClick = {
+                    val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                    goalsExportLauncher.launch("checkin-goals-$stamp.csv")
                 }
             )
             Spacer(modifier = Modifier.height(8.dp))

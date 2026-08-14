@@ -16,10 +16,13 @@ import com.checkin.app.data.prefs.CycleRepository
 import com.checkin.app.data.prefs.LanguageCode
 import com.checkin.app.data.prefs.LanguageRepository
 import com.checkin.app.data.model.ReminderSetting
+import com.checkin.app.data.repository.BodyMetricRepository
+import com.checkin.app.data.repository.GoalRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.reminder.ReminderScheduler
 import com.checkin.app.domain.report.CsvReportGenerator
+import com.checkin.app.domain.report.DataCsvExporter
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.viewmodel.AUTO_BACKUP_KEY
@@ -53,6 +56,8 @@ class SettingsViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
     private val autoBackupScheduler: AutoBackupScheduler,
     private val crashLogRecorder: CrashLogRecorder,
+    private val bodyMetricRepository: BodyMetricRepository,
+    private val goalRepository: GoalRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -331,6 +336,65 @@ class SettingsViewModel @Inject constructor(
                 _message.value = "周报已导出"
             } catch (e: Exception) {
                 _message.value = "周报导出失败: ${e.message}"
+            }
+        }
+    }
+
+    /** 导出打卡记录全量 CSV。 */
+    fun exportRecordsCsv(uri: Uri, resolver: ContentResolver) {
+        viewModelScope.launch {
+            try {
+                val csv = withContext(Dispatchers.IO) {
+                    val records = recordRepository.getAllRecordsOnce()
+                    val tasks = templateRepository.getAllTasksOnce()
+                    DataCsvExporter.recordsCsv(records, tasks.associateBy { it.id })
+                }
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { output ->
+                        output.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: error("无法打开导出文件")
+                }
+                _message.value = "打卡记录已导出"
+            } catch (e: Exception) {
+                _message.value = "导出失败: " + e.message
+            }
+        }
+    }
+
+    /** 导出身体指标 CSV。 */
+    fun exportBodyMetricsCsv(uri: Uri, resolver: ContentResolver) {
+        viewModelScope.launch {
+            try {
+                val csv = withContext(Dispatchers.IO) {
+                    DataCsvExporter.bodyMetricsCsv(bodyMetricRepository.getAllMetricsOnce())
+                }
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { output ->
+                        output.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: error("无法打开导出文件")
+                }
+                _message.value = "身体指标已导出"
+            } catch (e: Exception) {
+                _message.value = "导出失败: " + e.message
+            }
+        }
+    }
+
+    /** 导出训练目标 CSV。 */
+    fun exportGoalsCsv(uri: Uri, resolver: ContentResolver) {
+        viewModelScope.launch {
+            try {
+                val csv = withContext(Dispatchers.IO) {
+                    DataCsvExporter.goalsCsv(goalRepository.getAllGoalsOnce())
+                }
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { output ->
+                        output.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: error("无法打开导出文件")
+                }
+                _message.value = "训练目标已导出"
+            } catch (e: Exception) {
+                _message.value = "导出失败: " + e.message
             }
         }
     }
