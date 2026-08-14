@@ -3,6 +3,7 @@ package com.checkin.app.ui.viewmodel
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.repository.BodyMetricRepository
 import com.checkin.app.data.repository.GoalRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
@@ -37,6 +38,7 @@ class StatisticsViewModelTest {
     private lateinit var templateRepository: TemplateRepository
     private lateinit var recordRepository: RecordRepository
     private lateinit var goalRepository: GoalRepository
+    private lateinit var bodyMetricRepository: BodyMetricRepository
     private lateinit var dataGenerationSignal: DataGenerationSignal
 
     private val testDispatcher = StandardTestDispatcher()
@@ -47,8 +49,9 @@ class StatisticsViewModelTest {
         templateRepository = mockk(relaxed = true)
         recordRepository = mockk(relaxed = true)
         goalRepository = mockk(relaxed = true)
+        bodyMetricRepository = mockk(relaxed = true)
         dataGenerationSignal = DataGenerationSignal()
-        viewModel = StatisticsViewModel(recordRepository, templateRepository, goalRepository, dataGenerationSignal)
+        viewModel = StatisticsViewModel(recordRepository, templateRepository, goalRepository, bodyMetricRepository, dataGenerationSignal)
     }
 
     @After

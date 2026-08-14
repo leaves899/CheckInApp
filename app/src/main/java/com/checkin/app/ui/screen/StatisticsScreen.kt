@@ -73,6 +73,7 @@ fun StatisticsScreen(
     val heatmapDays by viewModel.heatmapDays.collectAsState()
     val weeklyComparison by viewModel.weeklyComparison.collectAsState()
     val monthlyComparison by viewModel.monthlyComparison.collectAsState()
+    val healthAggregate by viewModel.healthAggregate.collectAsState()
     val monthlyReview by viewModel.monthlyReview.collectAsState()
     val yearlyReview by viewModel.yearlyReview.collectAsState()
     val shareCardText by viewModel.shareCardText.collectAsState()
@@ -173,6 +174,15 @@ fun StatisticsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppColors.TextSecondary
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                // 健康概览（v3.0）
+                healthAggregate?.let { health ->
+                    Text(
+                        text = "🩺 " + health.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.RingPrimary
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(
                     onClick = {

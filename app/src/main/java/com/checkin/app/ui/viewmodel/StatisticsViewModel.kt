@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
+import com.checkin.app.data.repository.BodyMetricRepository
 import com.checkin.app.data.repository.GoalRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
@@ -12,6 +13,7 @@ import com.checkin.app.domain.goal.GoalProgressCalculator
 import com.checkin.app.domain.report.ReviewGenerator
 import com.checkin.app.domain.report.ReviewSummary
 import com.checkin.app.domain.report.ShareCardGenerator
+import com.checkin.app.domain.health.HealthAggregator
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.share.ShareMetrics
 import com.checkin.app.domain.stats.HeatmapDataMapper
@@ -35,6 +37,7 @@ class StatisticsViewModel @Inject constructor(
     private val recordRepository: RecordRepository,
     private val templateRepository: TemplateRepository,
     private val goalRepository: GoalRepository,
+    private val bodyMetricRepository: BodyMetricRepository,
     private val dataGenerationSignal: DataGenerationSignal
 ) : ViewModel() {
 
@@ -86,6 +89,10 @@ class StatisticsViewModel @Inject constructor(
     /** 图片分享卡片指标（v2.3）。 */
     private val _shareMetrics = MutableStateFlow(ShareMetrics())
     val shareMetrics: StateFlow<ShareMetrics> = _shareMetrics.asStateFlow()
+
+    /** 健康聚合概览（v3.0）。 */
+    private val _healthAggregate = MutableStateFlow<HealthAggregator.HealthAggregate?>(null)
+    val healthAggregate: StateFlow<HealthAggregator.HealthAggregate?> = _healthAggregate.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -189,6 +196,10 @@ class StatisticsViewModel @Inject constructor(
                 totalBadges = achievements.size,
                 achievedGoals = achievedGoalCount(goals, tasks, historyRecords)
             )
+            _healthAggregate.value = HealthAggregator.aggregate(
+                metrics = bodyMetricRepository.getAllMetricsOnce(),
+                weeklyRate = _weeklyCompletionRate.value
+            )
         }
     }
 
@@ -240,6 +251,7 @@ class StatisticsViewModel @Inject constructor(
         _monthlyReview.value = null
         _yearlyReview.value = null
         _shareCardText.value = null
+        _healthAggregate.value = null
     }
 
     private fun LocalDate.dayLabel(): String = when (dayOfWeek.value) {

@@ -395,6 +395,15 @@
 - 单测 +6：TrainingInsights（今日提醒/提升/下降/里程碑/进阶/排序截断）
 - 测试基线：**54 套件 342 用例** × debug/release
 
+
+### R48 健康聚合
+- `HealthAggregator`（纯逻辑）：聚合体重/体脂记录——变化量（最新 vs 最早）、趋势与
+  健康摘要（含训练完成率点评）
+- `StatisticsViewModel`：注入 BodyMetricRepository，计算健康聚合（数据信号重载）
+- UI：统计页回顾卡片内新增“🩺 健康概览”摘要
+- 单测 +4：HealthAggregator（空数据/体重变化/体脂变化/增长正号）
+- 测试基线：**55 套件 346 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
