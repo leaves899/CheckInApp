@@ -23,6 +23,7 @@ import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.viewmodel.AUTO_BACKUP_KEY
 import com.checkin.app.viewmodel.BACKUP_PASSWORD_KEY
+import com.checkin.app.viewmodel.BIOMETRIC_LOCK_KEY
 import com.checkin.app.viewmodel.DARK_MODE_KEY
 import com.checkin.app.viewmodel.THEME_KEY
 import com.checkin.app.viewmodel.settingsDataStore
@@ -88,6 +89,9 @@ class SettingsViewModel @Inject constructor(
     private val _backupPassword = MutableStateFlow("")
     val backupPassword: StateFlow<String> = _backupPassword.asStateFlow()
 
+    private val _biometricLockEnabled = MutableStateFlow(false)
+    val biometricLockEnabled: StateFlow<Boolean> = _biometricLockEnabled.asStateFlow()
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -117,6 +121,7 @@ class SettingsViewModel @Inject constructor(
                 _autoBackupEnabled.value = prefs[AUTO_BACKUP_KEY] ?: false
                 _themeId.value = prefs[THEME_KEY] ?: "default"
                 _backupPassword.value = prefs[BACKUP_PASSWORD_KEY] ?: ""
+                _biometricLockEnabled.value = prefs[BIOMETRIC_LOCK_KEY] ?: false
             } catch (_: Exception) {
                 _darkModeEnabled.value = isSystemDark
             }
@@ -132,6 +137,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             context.settingsDataStore.edit { it[THEME_KEY] = themeId }
             _themeId.value = themeId
+        }
+    }
+
+    /** 切换生物识别锁。 */
+    fun toggleBiometricLock(enabled: Boolean) {
+        viewModelScope.launch {
+            context.settingsDataStore.edit { it[BIOMETRIC_LOCK_KEY] = enabled }
+            _biometricLockEnabled.value = enabled
         }
     }
 

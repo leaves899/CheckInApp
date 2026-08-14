@@ -187,6 +187,16 @@ fun SettingsScreen(
             )
 
             Spacer(modifier = Modifier.height(12.dp))
+            // 生物识别锁（v2.1 安全）
+            val biometricLockEnabled by viewModel.biometricLockEnabled.collectAsState()
+            SettingsSwitchItem(
+                title = "🔒 生物识别锁",
+                subtitle = "启动或从后台返回时验证指纹/面容解锁",
+                checked = biometricLockEnabled,
+                onCheckedChange = viewModel::toggleBiometricLock
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
             // 主题色（v2.1 个性化）
             val themeId by viewModel.themeId.collectAsState()
             ThemeColorItem(current = themeId, onSelect = viewModel::setTheme)

@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.map
 data class SettingsState(
     val isDarkMode: Boolean,
     val autoBackupEnabled: Boolean = false,
-    val themeId: String = "default"
+    val themeId: String = "default",
+    val biometricLockEnabled: Boolean = false
 )
 
 /**
@@ -44,6 +45,11 @@ val THEME_KEY = stringPreferencesKey("theme_id")
 val BACKUP_PASSWORD_KEY = stringPreferencesKey("backup_password")
 
 /**
+ * 生物识别锁开关的 Key
+ */
+val BIOMETRIC_LOCK_KEY = booleanPreferencesKey("biometric_lock_enabled")
+
+/**
  * 获取设置状态的 Flow
  */
 fun Context.getSettingsState(): Flow<SettingsState> {
@@ -53,11 +59,13 @@ fun Context.getSettingsState(): Flow<SettingsState> {
         val isDarkMode = preferences[DARK_MODE_KEY] ?: isSystemDark
         val autoBackupEnabled = preferences[AUTO_BACKUP_KEY] ?: false
         val themeId = preferences[THEME_KEY] ?: "default"
+        val biometricLockEnabled = preferences[BIOMETRIC_LOCK_KEY] ?: false
 
         SettingsState(
             isDarkMode = isDarkMode,
             autoBackupEnabled = autoBackupEnabled,
-            themeId = themeId
+            themeId = themeId,
+            biometricLockEnabled = biometricLockEnabled
         )
     }
 }

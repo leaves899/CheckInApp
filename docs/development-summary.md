@@ -260,6 +260,16 @@
 - 单测 +8：EncryptedBackupCodec 7（加密格式/往返/错密码/篡改/明文拒绝/空密码/MAGIC）+ Controller 1
 - 测试基线：**36 套件 277 用例** × debug/release
 
+
+### R33 生物识别应用锁
+- `AppLockPolicy`（纯逻辑）：锁开启且未解锁时要求验证；进入后台重置为锁定
+- `MainActivity`：生命周期监听（ON_STOP → 锁定，ON_START → 要求解锁），
+  **KeyguardManager 设备凭据确认**（生物识别设备自动用指纹/面容）→ 验证通过前显示锁定覆盖层
+- 设置：新增“🔒 生物识别锁”开关（DataStore 持久化）
+- 说明：使用 framework KeyguardManager（无新依赖），生物识别设备上自动调用指纹/面容
+- 单测 +4：AppLockPolicy（开启未解锁/关闭/已解锁/后台重置）
+- 测试基线：**37 套件 281 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
