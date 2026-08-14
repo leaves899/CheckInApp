@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +51,7 @@ fun HomeScreen(
     val completionRate by viewModel.completionRate.collectAsState()
     val greeting by viewModel.greeting.collectAsState()
     val cycleProgress by viewModel.cycleProgress.collectAsState()
+    val insights by viewModel.insights.collectAsState()
 
     var showMakeUpDialog by remember { mutableStateOf(false) }
     var makeUpDate by remember { mutableStateOf(LocalDate.now().minusDays(1)) }
@@ -81,6 +84,35 @@ fun HomeScreen(
         cycleProgress?.let { progress ->
             CycleProgressCard(progress = progress)
             Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        // 训练建议（v3.0 智能）
+        if (insights.isNotEmpty()) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = AppColors.CardBackground
+                )
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = "💡 训练建议",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = AppColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    insights.forEach { insight ->
+                        Text(
+                            text = insight.emoji + " " + insight.text,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppColors.TextSecondary
+                        )
+                    }
+                }
+            }
         }
 
         // 批量操作入口：一键全勾 + 补卡

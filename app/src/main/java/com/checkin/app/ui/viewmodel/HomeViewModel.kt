@@ -11,6 +11,7 @@ import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.batch.BatchCheckInPlanner
 import com.checkin.app.domain.checkin.CheckInLogic
+import com.checkin.app.domain.insight.TrainingInsights
 import com.checkin.app.domain.plan.CycleProgress
 import com.checkin.app.domain.plan.DayRotationCalculator
 import com.checkin.app.domain.plan.TrainingCycleCalculator
@@ -69,6 +70,10 @@ class HomeViewModel @Inject constructor(
     /** 训练周期进度（未配置时为 null）。 */
     private val _cycleProgress = MutableStateFlow<CycleProgress?>(null)
     val cycleProgress: StateFlow<CycleProgress?> = _cycleProgress.asStateFlow()
+
+    /** 本地训练建议（v3.0 智能）。 */
+    private val _insights = MutableStateFlow<List<TrainingInsights.TrainingInsight>>(emptyList())
+    val insights: StateFlow<List<TrainingInsights.TrainingInsight>> = _insights.asStateFlow()
 
     /** 最近一次批量补打的任务数（0 = 无操作），供补卡对话框展示结果。 */
     private val _lastBatchCount = MutableStateFlow(0)
@@ -156,6 +161,7 @@ class HomeViewModel @Inject constructor(
                     _todayTasks.value = tasks
                     _todayRecords.value = records.associateBy { it.taskId }
                     updateCompletionRate()
+                    updateInsights()
                 }
         }
     }
@@ -184,6 +190,32 @@ class HomeViewModel @Inject constructor(
             0f
         } else {
             completed.toFloat() / _todayTasks.value.size
+        }
+    }
+
+    private fun updateInsights() {
+        val total = _todayTasks.value.size
+        val completed = _todayRecords.value.values.count { it.isCompleted }
+        viewModelScope.launch {
+            val today = todayDate()
+            val tasksByDay = _todayTasks.value.groupBy { it.dayOfWeek }
+            val records = recordRepository
+                .getRecordsByDateRange(today.minusDays(13).toString(), today.toString())
+                .first()
+            val streak = StatsCalculator.calculateStreak(today, tasksByDay, records)
+            val lastWeek = StatsCalculator.summarize(
+                StatsCalculator.calculateRange(
+                    today.minusDays(7), today.minusDays(1), tasksByDay, records
+                )
+            )
+            _insights.value = TrainingInsights.generate(
+                weeklyRate = _completionRate.value,
+                lastWeekRate = lastWeek.completionRate,
+                streakDays = streak,
+                bestStreakDays = 0,
+                completedToday = completed,
+                totalTasksToday = total
+            )
         }
     }
 

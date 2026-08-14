@@ -59,6 +59,7 @@ class HomeViewModelTest {
         rotationRepository = mockk(relaxed = true)
         dataGenerationSignal = DataGenerationSignal()
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
         every { templateRepository.getActiveTemplates() } returns flowOf(emptyList())
         every { cycleRepository.config } returns flowOf("")
         every { cycleRepository.startDate } returns flowOf(null)

@@ -383,6 +383,18 @@
 - 测试基线：**53 套件 336 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
 - 下一里程碑：v3.0 智能与云（R47 起）
 
+
+## v3.0 里程碑新增（2026-08-15）
+
+### R47 本地训练建议引擎（替代云同步/AI 决策项）
+- `TrainingInsights`（纯逻辑规则引擎）：根据今日任务/完成率/上周对比/连续打卡/历史纪录
+  生成个性化建议（今日提醒、提升表扬、下降预警、连续里程碑、完美周进阶、纪录冲刺），
+  按优先级排序取前 3
+- `HomeViewModel`：计算建议（含连续打卡与上周完成率，复用 StatsCalculator）
+- UI：首页新增“💡 训练建议”卡片
+- 单测 +6：TrainingInsights（今日提醒/提升/下降/里程碑/进阶/排序截断）
+- 测试基线：**54 套件 342 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
