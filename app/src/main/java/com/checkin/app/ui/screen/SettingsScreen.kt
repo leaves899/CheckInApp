@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -38,10 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.checkin.app.R
+import com.checkin.app.data.prefs.LanguageCode
 import com.checkin.app.ui.theme.AppColors
 import com.checkin.app.ui.viewmodel.SettingsViewModel
 import java.text.SimpleDateFormat
@@ -159,6 +165,14 @@ fun SettingsScreen(
                 subtitle = "使用深色主题",
                 checked = darkModeEnabled,
                 onCheckedChange = viewModel::toggleDarkMode
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            // 语言选择（v2.0 多语言）
+            val languageCode by viewModel.languageCode.collectAsState()
+            SettingsLanguageItem(
+                current = languageCode,
+                onSelect = viewModel::setLanguage
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -297,6 +311,43 @@ fun SettingsButtonItem(
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+        }
+    }
+}
+
+/** 语言选择项：跟随系统 / 中文 / English。 */
+@Composable
+private fun SettingsLanguageItem(
+    current: String,
+    onSelect: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Text(
+            text = "🌐 " + stringResource(R.string.settings_language),
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppColors.TextPrimary
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = current == LanguageCode.SYSTEM,
+                onClick = { onSelect(LanguageCode.SYSTEM) },
+                label = { Text(stringResource(R.string.settings_language_system), fontSize = 12.sp) }
+            )
+            FilterChip(
+                selected = current == LanguageCode.ZH,
+                onClick = { onSelect(LanguageCode.ZH) },
+                label = { Text(stringResource(R.string.settings_language_zh), fontSize = 12.sp) }
+            )
+            FilterChip(
+                selected = current == LanguageCode.EN,
+                onClick = { onSelect(LanguageCode.EN) },
+                label = { Text(stringResource(R.string.settings_language_en), fontSize = 12.sp) }
+            )
         }
     }
 }

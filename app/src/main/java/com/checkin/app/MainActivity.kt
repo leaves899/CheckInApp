@@ -1,5 +1,7 @@
 package com.checkin.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -7,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +22,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.checkin.app.data.prefs.LanguageCode
 import com.checkin.app.ui.component.BottomNavBar
 import com.checkin.app.ui.screen.HomeScreen
 import com.checkin.app.ui.screen.SettingsScreen
@@ -29,6 +33,16 @@ import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.viewmodel.SettingsState
 import com.checkin.app.viewmodel.settingsState
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+
+/** 应用语言偏好到 Context（非 system 时覆盖 Locale）。 */
+internal fun Context.applyLanguage(code: String): Context {
+    val locale = LanguageCode.toLocale(code) ?: return this
+    val config = Configuration(resources.configuration)
+    config.setLocale(locale)
+    return createConfigurationContext(config)
+}
 
 /**
  * 主Activity
@@ -36,6 +50,15 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        // 应用用户语言偏好（Application 的注入早于 Activity attachBaseContext）
+        val languageCode = (newBase.applicationContext as? CheckInApp)?.let { app ->
+            runBlocking { app.languageRepository.languageCode.first() }
+        } ?: LanguageCode.SYSTEM
+        super.attachBaseContext(newBase.applyLanguage(languageCode))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -46,6 +69,17 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
 
         setContent {
+            // 语言切换时重建 Activity 应用新 locale
+            val languageCode by (application as CheckInApp).languageRepository.languageCode
+                .collectAsState(initial = LanguageCode.SYSTEM)
+            var lastLanguage by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(languageCode) {
+                if (lastLanguage != null && languageCode != lastLanguage) {
+                    recreate()
+                }
+                lastLanguage = languageCode
+            }
+
             // 监听深色模式设置
             val settingsState = settingsState()
             val isDarkMode = settingsState.isDarkMode

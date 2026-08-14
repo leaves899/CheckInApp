@@ -9,6 +9,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.backup.BackupService
 import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.data.prefs.LanguageCode
+import com.checkin.app.data.prefs.LanguageRepository
 import com.checkin.app.data.model.ReminderSetting
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
@@ -38,6 +40,7 @@ class SettingsViewModel @Inject constructor(
     private val dataGenerationSignal: DataGenerationSignal,
     private val templateRepository: TemplateRepository,
     private val recordRepository: RecordRepository,
+    private val languageRepository: LanguageRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -60,6 +63,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _darkModeEnabled = MutableStateFlow(isSystemDark)
     val darkModeEnabled: StateFlow<Boolean> = _darkModeEnabled.asStateFlow()
+
+    private val _languageCode = MutableStateFlow(LanguageCode.SYSTEM)
+    val languageCode: StateFlow<String> = _languageCode.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -90,6 +96,16 @@ class SettingsViewModel @Inject constructor(
             } catch (_: Exception) {
                 _darkModeEnabled.value = isSystemDark
             }
+
+            _languageCode.value = languageRepository.languageCode.first()
+        }
+    }
+
+    /** 设置语言（system/zh/en），随后由 MainActivity 重建应用新 locale。 */
+    fun setLanguage(code: String) {
+        viewModelScope.launch {
+            languageRepository.setLanguage(code)
+            _languageCode.value = code
         }
     }
 

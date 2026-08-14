@@ -156,6 +156,17 @@
 - 单测 +3：CheckInWidgetDataCalculator（完成率/休息日/连续）
 - 测试基线：**26 套件 209 用例** × debug/release
 
+
+### R23 多语言（i18n）
+- `LanguageRepository`（DataStore）：语言偏好（跟随系统/中文/English），校验非法值；
+  `mapLanguageCode` 纯函数（缺失/非法回退 system）
+- `MainActivity.attachBaseContext` 应用语言（Application 注入早于 Activity，runBlocking 读偏好 →
+  createConfigurationContext 覆盖 Locale）；setContent 监听语言变化 → recreate() 即时生效
+- UI：设置页新增“🌐 语言”选择（跟随系统/中文/English FilterChip）→ `SettingsViewModel.setLanguage`
+- 资源：核心文案抽离 strings.xml（导航/设置标签/widget 标题）+ 新增 **values-en** 英文翻译
+- 单测 +7：LanguageRepository（mapLanguageCode 映射/默认/非法回退 + updateData 写入验证）
+- 测试基线：**27 套件 216 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
