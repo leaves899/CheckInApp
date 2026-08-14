@@ -278,6 +278,16 @@
   lint + assembleDebug + assembleRelease 通过
 - 下一里程碑：v2.2 质量与发布（R35 起）
 
+
+## v2.2 里程碑新增（2026-08-15）
+
+### R35 UI 自动化（Robolectric + Compose UI 测试）
+- 新增 `testImplementation(composeBom + ui-test-junit4)` 与 `isIncludeAndroidResources = true`：
+  Compose UI 测试在 JVM（Robolectric）运行，无需模拟器
+- 测试：TaskCardUiTest（CHECKBOX 渲染/点击回调/完成态）+ BottomNavBarUiTest（四标签渲染）
+- 踩坑：Robolectric 默认 en locale → BottomNavBar 断言需 @Config(qualifiers = "zh-rCN")
+- 单测 +3；测试基线：**39 套件 284 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

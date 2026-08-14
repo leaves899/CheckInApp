@@ -85,6 +85,8 @@ android {
 
     testOptions {
         unitTests {
+            // Compose UI 测试（Robolectric）需要合并后的 Android resources/manifest
+            isIncludeAndroidResources = true
             // Robolectric fetches android-all jars at test runtime through its
             // own HttpURLConnection (env proxy vars are not read), so the local
             // proxy is passed as JVM system properties. CI has direct internet
@@ -169,6 +171,9 @@ dependencies {
     // The android-all jar it needs at runtime is pre-seeded in ~/.m2/repository
     // (org.robolectric:android-all-instrumented:14-robolectric-10818077-i6).
     testImplementation("org.robolectric:robolectric:4.13")
+    // Compose UI 测试（Robolectric 在 JVM 上运行，无需模拟器）
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation(composeBom)
