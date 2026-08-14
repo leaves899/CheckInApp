@@ -24,7 +24,7 @@ import com.checkin.app.data.model.WeeklySummary
         WeeklySummary::class,
         ReminderSetting::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(TaskCategoryConverter::class)
@@ -79,6 +79,12 @@ abstract class AppDatabase : RoomDatabase() {
                         "(SELECT id FROM plan_templates WHERE isActive = 1 " +
                         "ORDER BY createdAt DESC LIMIT 1)"
                 )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE check_in_records ADD COLUMN photoPath TEXT")
             }
         }
     }

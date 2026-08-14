@@ -369,4 +369,57 @@ class HomeViewModelTest {
         assertTrue(viewModel.makeUpTasks.value.isEmpty())
         assertTrue(viewModel.makeUpRecords.value.isEmpty())
     }
+
+    @Test
+    fun updateRecordNote_createsRecordWhenNoRecordExists() = runTest {
+        coEvery { recordRepository.getRecordByTaskAndDate(1L, today) } returns null
+        coEvery { recordRepository.insertRecord(any()) } returns 1L
+
+        viewModel.updateRecordNote(1L, "今天状态不错")
+        advanceUntilIdle()
+
+        coVerify {
+            recordRepository.insertRecord(match {
+                it.taskId == 1L && it.note == "今天状态不错" && !it.isCompleted && it.date == today
+            })
+        }
+    }
+
+    @Test
+    fun updateRecordNote_updatesExistingRecord() = runTest {
+        val existing = CheckInRecord(
+            id = 9L, taskId = 1L, date = today, value = null,
+            note = "旧备注", completedAt = 1L, isCompleted = true
+        )
+        coEvery { recordRepository.getRecordByTaskAndDate(1L, today) } returns existing
+        coEvery { recordRepository.updateRecord(any()) } returns Unit
+
+        viewModel.updateRecordNote(1L, "新备注")
+        advanceUntilIdle()
+
+        coVerify {
+            recordRepository.updateRecord(match {
+                it.id == 9L && it.note == "新备注"
+            })
+        }
+    }
+
+    @Test
+    fun updateRecordPhoto_updatesExistingRecord() = runTest {
+        val existing = CheckInRecord(
+            id = 9L, taskId = 1L, date = today, value = null,
+            note = null, completedAt = 1L, isCompleted = true
+        )
+        coEvery { recordRepository.getRecordByTaskAndDate(1L, today) } returns existing
+        coEvery { recordRepository.updateRecord(any()) } returns Unit
+
+        viewModel.updateRecordPhoto(1L, "/data/checkin_photos/a.jpg")
+        advanceUntilIdle()
+
+        coVerify {
+            recordRepository.updateRecord(match {
+                it.id == 9L && it.photoPath == "/data/checkin_photos/a.jpg"
+            })
+        }
+    }
 }

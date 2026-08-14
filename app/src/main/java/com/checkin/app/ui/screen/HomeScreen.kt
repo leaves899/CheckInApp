@@ -153,6 +153,12 @@ fun HomeScreen(
                         accentColor = accentColor,
                         onCheckIn = { value, isCompleted ->
                             viewModel.checkIn(task.id, value, isCompleted)
+                        },
+                        onEditNote = { note ->
+                            viewModel.updateRecordNote(task.id, note)
+                        },
+                        onEditPhoto = { path ->
+                            viewModel.updateRecordPhoto(task.id, path)
                         }
                     )
                 }

@@ -134,6 +134,7 @@ object BackupCodec {
         },
         value = if (json.isNull("value")) null else json.getInt("value"),
         note = json.nullableString("note"),
+        photoPath = json.nullableString("photoPath"),
         completedAt = json.getLong("completedAt"),
         isCompleted = json.optBoolean("isCompleted", false)
     )
@@ -193,6 +194,7 @@ object BackupCodec {
         put("date", date)
         put("value", value ?: JSONObject.NULL)
         put("note", note ?: JSONObject.NULL)
+        put("photoPath", photoPath ?: JSONObject.NULL)
         put("completedAt", completedAt)
         put("isCompleted", isCompleted)
     }

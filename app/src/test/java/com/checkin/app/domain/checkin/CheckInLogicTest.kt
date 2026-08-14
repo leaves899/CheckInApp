@@ -103,4 +103,69 @@ class CheckInLogicTest {
         assertTrue(record.isCompleted)
         assertEquals(3000L, record.completedAt)
     }
+
+    @Test
+    fun photoPath_newPhotoApplied() {
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = null,
+            isCompleted = true,
+            nowMillis = 1000L,
+            photoPath = "/data/checkin_photos/photo.jpg"
+        )
+        assertEquals("/data/checkin_photos/photo.jpg", record.photoPath)
+    }
+
+    @Test
+    fun photoPath_preservedWhenNotProvided() {
+        val existing = CheckInRecord(
+            id = 5L,
+            taskId = 1L,
+            date = "2024-06-03",
+            value = null,
+            note = "今天状态不错",
+            photoPath = "/data/checkin_photos/old.jpg",
+            completedAt = 1L,
+            isCompleted = true
+        )
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = existing,
+            value = null,
+            isCompleted = null,
+            nowMillis = 2000L
+        )
+        assertEquals("/data/checkin_photos/old.jpg", record.photoPath)
+        assertEquals("今天状态不错", record.note)
+    }
+
+    @Test
+    fun photoPath_replacedWhenProvided() {
+        val existing = CheckInRecord(
+            id = 5L,
+            taskId = 1L,
+            date = "2024-06-03",
+            value = null,
+            note = null,
+            photoPath = "/data/checkin_photos/old.jpg",
+            completedAt = 1L,
+            isCompleted = true
+        )
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = existing,
+            value = null,
+            isCompleted = null,
+            nowMillis = 2000L,
+            photoPath = "/data/checkin_photos/new.jpg"
+        )
+        assertEquals("/data/checkin_photos/new.jpg", record.photoPath)
+    }
 }

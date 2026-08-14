@@ -18,4 +18,13 @@ class AppDatabaseMigrationTest {
         verify { database.execSQL("ALTER TABLE reminder_settings ADD COLUMN morningEnabled INTEGER NOT NULL DEFAULT 1") }
         verify { database.execSQL("ALTER TABLE reminder_settings ADD COLUMN eveningEnabled INTEGER NOT NULL DEFAULT 1") }
     }
+
+    @Test
+    fun `v3 to v4 migration adds photoPath column to check_in_records`() {
+        val database = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        AppDatabase.MIGRATION_3_4.migrate(database)
+
+        verify { database.execSQL("ALTER TABLE check_in_records ADD COLUMN photoPath TEXT") }
+    }
 }

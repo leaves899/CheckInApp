@@ -41,7 +41,8 @@ class BackupCodecTest {
             taskId = 10L,
             date = "2024-06-03",
             value = null,
-            note = null,
+            note = "状态不错",
+            photoPath = "/data/checkin_photos/photo.jpg",
             completedAt = 1L,
             isCompleted = true
         )
@@ -75,6 +76,29 @@ class BackupCodecTest {
         assertEquals(original.tasks, restored.tasks)
         assertEquals(original.records, restored.records)
         assertEquals(original.reminderSetting, restored.reminderSetting)
+    }
+
+    @Test
+    fun roundTrip_preservesRecordNoteAndPhotoPath() {
+        val original = samplePayload()
+        val json = BackupCodec.toJson(original)
+        val restored = BackupCodec.parseAndValidate(json)
+
+        val record = restored.records.single()
+        assertEquals("状态不错", record.note)
+        assertEquals("/data/checkin_photos/photo.jpg", record.photoPath)
+    }
+
+    @Test
+    fun parse_legacyRecordWithoutPhotoPath_defaultsToNull() {
+        val payload = samplePayload()
+        val json = BackupCodec.toJson(payload)
+        val root = org.json.JSONObject(json)
+        root.getJSONArray("records").getJSONObject(0).remove("photoPath")
+
+        val restored = BackupCodec.parseAndValidate(root.toString())
+
+        assertTrue(restored.records.single().photoPath == null)
     }
 
     @Test(expected = IllegalArgumentException::class)

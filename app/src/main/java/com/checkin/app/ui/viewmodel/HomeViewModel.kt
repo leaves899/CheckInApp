@@ -180,6 +180,44 @@ class HomeViewModel @Inject constructor(
         _makeUpRecords.value = emptyMap()
     }
 
+    /** 更新今日任务的备注；无记录时创建一条未完成记录承载备注。 */
+    fun updateRecordNote(taskId: Long, note: String?) {
+        viewModelScope.launch {
+            updateRecordField(taskId) { it.copy(note = note) }
+        }
+    }
+
+    /** 更新今日任务的打卡照片路径。 */
+    fun updateRecordPhoto(taskId: Long, photoPath: String?) {
+        viewModelScope.launch {
+            updateRecordField(taskId) { it.copy(photoPath = photoPath) }
+        }
+    }
+
+    private suspend fun updateRecordField(
+        taskId: Long,
+        transform: (CheckInRecord) -> CheckInRecord
+    ) {
+        val date = todayString()
+        val existing = recordRepository.getRecordByTaskAndDate(taskId, date)
+        val updated = transform(
+            existing ?: CheckInRecord(
+                taskId = taskId,
+                date = date,
+                value = null,
+                note = null,
+                photoPath = null,
+                completedAt = 0L,
+                isCompleted = false
+            )
+        )
+        if (existing == null) {
+            recordRepository.insertRecord(updated)
+        } else {
+            recordRepository.updateRecord(updated)
+        }
+    }
+
     private suspend fun persistRecord(
         task: DailyTask?,
         taskId: Long,
