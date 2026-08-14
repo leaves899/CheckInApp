@@ -37,6 +37,7 @@
 | v1.1 | R1 | 备份导入端到端事务测试（BackupServiceTest，Robolectric + Room in-memory，5 用例） | ✅ 2026-08-15 |
 | v1.1 | R2 | 生产签名配置文档化（环境变量注入 + CI 可选 secrets 签名，密钥不入库） | ✅ 2026-08-15 |
 | v1.1 | R3 | 导入后强制刷新（全局 DataGenerationSignal，Home 重订阅 + Statistics 重载） | ✅ 2026-08-15 |
+| v1.1 | R4 | 统计图表升级 Vico（折线+柱状；ChartDataMapper 纯逻辑 + 5 用例；旧 Canvas 保留在 git 历史作回退） | ✅ 2026-08-15 |
 | v1.1 | R3 | 导入后强制刷新（全局 dataGeneration 事件） | ⬜ |
 | v1.1 | R4 | 统计图表（Vico，失败回退 Canvas） | ⬜ |
 | v1.1 | R5 | CSV 周报导出 | ⬜ |
