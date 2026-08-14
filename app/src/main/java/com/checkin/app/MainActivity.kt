@@ -23,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.checkin.app.data.prefs.LanguageCode
+import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.ui.component.BottomNavBar
 import com.checkin.app.ui.screen.HomeScreen
 import com.checkin.app.ui.screen.SettingsScreen
@@ -80,11 +81,12 @@ class MainActivity : ComponentActivity() {
                 lastLanguage = languageCode
             }
 
-            // 监听深色模式设置
+            // 监听深色模式与主题色设置
             val settingsState = settingsState()
             val isDarkMode = settingsState.isDarkMode
+            val accent = ThemePalettes.byId(settingsState.themeId) ?: ThemePalettes.DEFAULT
 
-            CheckInAppTheme(darkTheme = isDarkMode) {
+            CheckInAppTheme(darkTheme = isDarkMode, accent = accent) {
                 val navController = rememberNavController()
                 var currentRoute by remember { mutableStateOf("home") }
 

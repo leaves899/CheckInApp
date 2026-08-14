@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +52,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.R
 import com.checkin.app.data.prefs.LanguageCode
+import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.ui.theme.AppColors
 import com.checkin.app.ui.viewmodel.BodyMetricViewModel
 import com.checkin.app.ui.viewmodel.SettingsViewModel
@@ -169,6 +173,11 @@ fun SettingsScreen(
                 checked = darkModeEnabled,
                 onCheckedChange = viewModel::toggleDarkMode
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            // 主题色（v2.1 个性化）
+            val themeId by viewModel.themeId.collectAsState()
+            ThemeColorItem(current = themeId, onSelect = viewModel::setTheme)
 
             Spacer(modifier = Modifier.height(12.dp))
             // 自动备份（v2.0 数据安全）
@@ -444,6 +453,45 @@ private fun SettingsLanguageItem(
     }
 }
 
+
+/** 主题色选择项：预设色板 chips。 */
+@Composable
+private fun ThemeColorItem(
+    current: String,
+    onSelect: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Text(
+            text = "🎨 主题色",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AppColors.TextPrimary
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemePalettes.ALL.forEach { palette ->
+                FilterChip(
+                    selected = current == palette.id,
+                    onClick = { onSelect(palette.id) },
+                    label = { Text(palette.name, fontSize = 12.sp) },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .background(
+                                    Color(palette.accentArgb),
+                                    RoundedCornerShape(6.dp)
+                                )
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
 /** 体重体脂对话框：最近记录列表 + 新增/更新。 */
 @Composable
 private fun BodyMetricDialog(

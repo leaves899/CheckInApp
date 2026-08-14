@@ -19,8 +19,10 @@ import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.reminder.ReminderScheduler
 import com.checkin.app.domain.report.CsvReportGenerator
 import com.checkin.app.domain.signal.DataGenerationSignal
+import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.viewmodel.AUTO_BACKUP_KEY
 import com.checkin.app.viewmodel.DARK_MODE_KEY
+import com.checkin.app.viewmodel.THEME_KEY
 import com.checkin.app.viewmodel.settingsDataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -78,6 +80,9 @@ class SettingsViewModel @Inject constructor(
     private val _autoBackupEnabled = MutableStateFlow(false)
     val autoBackupEnabled: StateFlow<Boolean> = _autoBackupEnabled.asStateFlow()
 
+    private val _themeId = MutableStateFlow("default")
+    val themeId: StateFlow<String> = _themeId.asStateFlow()
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -105,12 +110,22 @@ class SettingsViewModel @Inject constructor(
                 val prefs = context.settingsDataStore.data.first()
                 _darkModeEnabled.value = prefs[DARK_MODE_KEY] ?: isSystemDark
                 _autoBackupEnabled.value = prefs[AUTO_BACKUP_KEY] ?: false
+                _themeId.value = prefs[THEME_KEY] ?: "default"
             } catch (_: Exception) {
                 _darkModeEnabled.value = isSystemDark
             }
 
             _languageCode.value = languageRepository.languageCode.first()
             _cycleConfig.value = cycleRepository.config.first()
+        }
+    }
+
+    /** 设置主题色 id（非法值忽略）。 */
+    fun setTheme(themeId: String) {
+        if (!ThemePalettes.isValid(themeId)) return
+        viewModelScope.launch {
+            context.settingsDataStore.edit { it[THEME_KEY] = themeId }
+            _themeId.value = themeId
         }
     }
 

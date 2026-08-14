@@ -219,6 +219,16 @@
 - 单测 +9：迁移 5→6、BackupCodec bodyMetrics 3、BodyMetricViewModel 5
 - 测试基线：**32 套件 248 用例** × debug/release
 
+
+### R29 自定义主题
+- `ThemePalettes`（纯逻辑）：4 组预设强调色（青绿/蓝/紫/橙，ARGB）+ byId/isValid
+- `AppColors.applyAccent`：强调色动态化（RingPrimary/TextAccent/Success/GradientGreen 随主题变化，
+  背景/文字基色不受影响）；`CheckInAppTheme(darkTheme, accent)` 应用
+- `SettingsState.themeId`（DataStore 持久化）+ `SettingsViewModel.setTheme`（非法 id 忽略）
+- UI：设置页新增“🎨 主题色”选择（色板 chips，带色块预览）；MainActivity 读取 themeId 应用
+- 单测 +5：ThemePalettes（默认/唯一性/查找/未知/null/校验）
+- 测试基线：**33 套件 253 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
