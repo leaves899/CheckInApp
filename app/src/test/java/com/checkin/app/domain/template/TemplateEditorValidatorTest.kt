@@ -54,6 +54,30 @@ class TemplateEditorValidatorTest {
     }
 
     @Test
+    fun timerWithoutTarget_invalid() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 | 备注 |
+            |------|----------|------|------|
+            | 周一 | 平板支撑 | ___秒 | |
+        """.trimIndent()
+        val result = TemplateEditorValidator.validate("计划", markdown, parser)
+        assertFalse(result.isValid)
+        assertTrue(result.message.contains("目标"))
+    }
+
+    @Test
+    fun timerWithTarget_valid() {
+        val markdown = """
+            | 星期 | 训练内容 | 完成 | 备注 |
+            |------|----------|------|------|
+            | 周一 | 平板支撑 | ___秒 | 目标：60 |
+        """.trimIndent()
+        val result = TemplateEditorValidator.validate("计划", markdown, parser)
+        assertTrue(result.isValid)
+        assertTrue(result.taskCount >= 1)
+    }
+
+    @Test
     fun validPlan_canSave() {
         val result = TemplateEditorValidator.validate("减脂计划", validMarkdown, parser)
         assertTrue(result.isValid)

@@ -26,7 +26,7 @@ object StatsCalculator {
 
     fun isTaskCompleted(task: DailyTask, record: CheckInRecord?): Boolean {
         if (record == null) return false
-        return if (task.taskType == "NUMBER") {
+        return if (task.taskType == "NUMBER" || task.taskType == "TIMER") {
             val value = record.value ?: return false
             task.targetValue?.let { value >= it } ?: (value > 0)
         } else {
@@ -35,7 +35,9 @@ object StatsCalculator {
     }
 
     fun progress(task: DailyTask, record: CheckInRecord?): Float {
-        if (task.taskType != "NUMBER") return if (isTaskCompleted(task, record)) 1f else 0f
+        if (task.taskType != "NUMBER" && task.taskType != "TIMER") {
+            return if (isTaskCompleted(task, record)) 1f else 0f
+        }
         val value = record?.value?.toFloat() ?: 0f
         val target = task.targetValue?.toFloat()
         return if (target != null && target > 0f) {

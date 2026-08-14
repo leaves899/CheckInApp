@@ -21,6 +21,27 @@ class StatsCalculatorTest {
     }
 
     @Test
+    fun `timer task completion uses target semantics`() {
+        val task = task(id = 7, type = "TIMER", target = 60)
+        val below = record(task.id, "2024-01-01", 30, false)
+        val reached = record(task.id, "2024-01-01", 60, true)
+
+        assertFalse(StatsCalculator.isTaskCompleted(task, below))
+        assertTrue(StatsCalculator.isTaskCompleted(task, reached))
+        assertEquals(0.5f, StatsCalculator.progress(task, below), 0.001f)
+        assertEquals(1f, StatsCalculator.progress(task, reached), 0.001f)
+    }
+
+    @Test
+    fun `timer progress clamps at one and treats value above target as complete`() {
+        val task = task(id = 8, type = "TIMER", target = 60)
+        val over = record(task.id, "2024-01-01", 90, true)
+
+        assertTrue(StatsCalculator.isTaskCompleted(task, over))
+        assertEquals(1f, StatsCalculator.progress(task, over), 0.001f)
+    }
+
+    @Test
     fun `daily summary counts scheduled tasks rather than existing records`() {
         val tasks = mapOf(
             1 to listOf(task(id = 1, type = "CHECKBOX"), task(id = 2, type = "CHECKBOX"))

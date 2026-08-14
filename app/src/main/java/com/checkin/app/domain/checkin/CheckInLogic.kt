@@ -20,11 +20,11 @@ object CheckInLogic {
         photoPath: String? = null
     ): CheckInRecord {
         val newValue = when (task?.taskType) {
-            "NUMBER" -> value
+            "NUMBER", "TIMER" -> value
             "CHECKBOX" -> existingRecord?.value
             else -> value ?: existingRecord?.value
         }
-        val newCompletedState = if (task?.taskType == "NUMBER") {
+        val newCompletedState = if (task?.taskType == "NUMBER" || task?.taskType == "TIMER") {
             val candidate = CheckInRecord(
                 id = existingRecord?.id ?: 0,
                 taskId = taskId,

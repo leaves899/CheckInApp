@@ -1,4 +1,35 @@
-# CheckInApp 开发总结（v1.1.0）
+# CheckInApp 开发总结（v1.2.0）
+
+## v1.2 里程碑新增（2026-08-15）
+
+### R7 模板编辑器输入防抖
+- TemplateViewModel 拆 updateDirtyImmediately()（脏标记即时）+ runValidation()（防抖 300ms）：
+  输入内容即时更新，校验/解析延迟到停顿后执行；editorInputSignal.debounce(300)
+
+### R8 补卡（历史日期打卡）
+- HomeViewModel 重构 persistRecord(task, taskId, date, ...) 共享核心（今日 checkIn 委托、
+  checkInForDate 补历史日期、乐观更新 makeUpRecords）
+- loadMakeUpDay(date) 按星期取任务 + 按日期取记录；MakeUpDialog（近 7 天 FilterChip + 任务列表）
+- Home 右上“⏪ 补卡”入口
+
+### R9 打卡备注与照片（DB v4）
+- CheckInRecord.photoPath 可空列 + DB version 3→4 MIGRATION_3_4（ALTER TABLE）；
+  备份编解码往返兼容旧 JSON（缺字段 → null）
+- TaskCard 备注对话框 + 照片选择（GetContent → filesDir/checkin_photos/）
+- 已知限制：照片文件本体不随 JSON 备份导出（仅路径），跨设备恢复路径可能悬空（待产品决策）
+
+### R10 任务类型扩展（TIMER 计时任务 + 自定义单位）
+- TIMER 计时任务：___秒/___分钟/___分/___小时/___时/___min/___hour 解析为
+  taskType = "TIMER"，与 NUMBER 同样按“值 ≥ 目标”判定完成、进度按值/目标比例
+- 自定义单位：___组/___圈/___次 等中文/字母单位解析为 NUMBER + 对应 unit
+- 勾选优先语义：完成列 □ 的任务（无论备注是否含 ___）固定为 CHECKBOX，
+  与完成列 ___个/___秒 的任务明确区分——默认模板均为完成列直接写占位符，不受影响
+- 全链路适配：CheckInLogic（NUMBER/TIMER 共用数值语义）、StatsCalculator（完成/进度）、
+  CsvReportGenerator（明细 名称 值/目标）、TemplateEditorValidator（TIMER 必须有目标）、
+  TaskCard（目标展示 + 数值输入）、BackupCodec（校验与往返支持 TIMER）
+- 单测 +14：解析器（TIMER 单位/自定义单位/勾选优先/含目标）、打卡逻辑（未达标/达标/超目标）、
+  统计（完成语义/进度钳制）、CSV（明细/完成率）、校验器（TIMER 目标）、备份（TIMER 往返/非法类型拒绝）
+- 测试基线：14 套件 129 用例 × debug/release
 
 ## v1.1 里程碑新增（2026-08-15）
 

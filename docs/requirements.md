@@ -62,8 +62,12 @@ CheckInApp（打卡助手）
 | CHECKBOX | □ | 纯勾选任务 |
 | NUMBER | ___个 | 数字输入（单位：个） |
 | NUMBER | ___km | 数字输入（单位：公里） |
-| NUMBER | ___秒 | 数字输入（单位：秒） |
-| NUMBER | ___分钟 | 数字输入（单位：分钟） |
+| NUMBER | ___组 / ___圈 | 数字输入（自定义中文/字母单位） |
+| TIMER | ___秒 | 计时任务（单位：秒） |
+| TIMER | ___分钟 | 计时任务（单位：分钟） |
+| TIMER | ___小时 | 计时任务（单位：小时） |
+
+> 完成列 `□` 的任务固定为 CHECKBOX（勾选优先）；完成列 `___` 占位符的任务按单位区分 TIMER（时间单位）与 NUMBER（其余单位），均需填写目标值。
 
 #### 2.2.3 支持的星期
 周一、周二、周三、周四、周五、周六、周日
@@ -148,7 +152,7 @@ CheckInApp（打卡助手）
 | templateId | Long | 外键，关联模板 |
 | dayOfWeek | Int | 星期（1-7） |
 | taskName | String | 任务名称 |
-| taskType | String | 任务类型（CHECKBOX/NUMBER） |
+| taskType | String | 任务类型（CHECKBOX/NUMBER/TIMER） |
 | unit | String? | 单位（个/km/秒/分钟） |
 | targetValue | Int? | 目标值 |
 | sortOrder | Int | 排序顺序 |

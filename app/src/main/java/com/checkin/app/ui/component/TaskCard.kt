@@ -132,7 +132,7 @@ fun TaskCard(
                     color = if (isCompleted) accentColor else AppColors.TextPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
-                if (task.taskType == "NUMBER" && task.targetValue != null) {
+                if ((task.taskType == "NUMBER" || task.taskType == "TIMER") && task.targetValue != null) {
                     Text(
                         text = "目标：${task.targetValue}${task.unit.orEmpty()}",
                         style = MaterialTheme.typography.labelSmall,
@@ -163,7 +163,7 @@ fun TaskCard(
                         )
                     )
                 }
-                "NUMBER" -> {
+                "NUMBER", "TIMER" -> {
                     NumberInputChip(
                         value = record?.value,
                         unit = task.unit,

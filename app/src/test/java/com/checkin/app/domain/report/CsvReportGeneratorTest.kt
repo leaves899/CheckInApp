@@ -68,6 +68,32 @@ class CsvReportGeneratorTest {
     }
 
     @Test
+    fun timerTask_showsValueAndTarget() {
+        val tasksByDay = mapOf(
+            3 to listOf(task(3L, 3, "平板支撑", type = "TIMER", target = 60))
+        )
+        val wednesday = monday.plusDays(2)
+        val csv = CsvReportGenerator.generateWeeklyReport(
+            monday, tasksByDay, listOf(record(3L, wednesday, value = 45))
+        )
+        val row = csv.lineSequence().elementAt(1)
+        assertTrue(row.startsWith("$wednesday,周三,0%,平板支撑 45/60"))
+    }
+
+    @Test
+    fun timerTask_completedReportsFullCompletionRate() {
+        val tasksByDay = mapOf(
+            3 to listOf(task(3L, 3, "平板支撑", type = "TIMER", target = 60))
+        )
+        val wednesday = monday.plusDays(2)
+        val csv = CsvReportGenerator.generateWeeklyReport(
+            monday, tasksByDay, listOf(record(3L, wednesday, completed = true, value = 60))
+        )
+        val row = csv.lineSequence().elementAt(1)
+        assertTrue(row.startsWith("$wednesday,周三,100%,平板支撑 60/60"))
+    }
+
+    @Test
     fun restDays_areSkipped() {
         // 任务只在周一和周三；周日为休息日
         val tasksByDay = mapOf(

@@ -79,6 +79,62 @@ class BackupCodecTest {
     }
 
     @Test
+    fun roundTrip_preservesTimerTask() {
+        val timerTask = DailyTask(
+            id = 11L,
+            templateId = 1L,
+            dayOfWeek = 3,
+            taskName = "平板支撑",
+            taskType = "TIMER",
+            unit = "秒",
+            targetValue = 60,
+            sortOrder = 0,
+            description = null,
+            category = TaskCategory.OTHER,
+            stableKey = "stable-plank"
+        )
+        val payload = samplePayload().copy(
+            tasks = listOf(timerTask),
+            records = listOf(
+                CheckInRecord(
+                    id = 101L,
+                    taskId = 11L,
+                    date = "2024-06-05",
+                    value = 45,
+                    note = null,
+                    photoPath = null,
+                    completedAt = 0L,
+                    isCompleted = false
+                )
+            )
+        )
+        val restored = BackupCodec.parseAndValidate(BackupCodec.toJson(payload))
+
+        val task = restored.tasks.single()
+        assertEquals("TIMER", task.taskType)
+        assertEquals("秒", task.unit)
+        assertEquals(60, task.targetValue)
+        assertEquals(45, restored.records.single().value)
+    }
+
+    @Test
+    fun parse_rejectsUnsupportedTaskType() {
+        val base = samplePayload()
+        val bad = base.copy(
+            tasks = listOf(
+                base.tasks.first().copy(taskType = "UNKNOWN")
+            ),
+            records = emptyList()
+        )
+        try {
+            BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
+            throw AssertionError("expected failure")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("任务类型"))
+        }
+    }
+
+    @Test
     fun roundTrip_preservesRecordNoteAndPhotoPath() {
         val original = samplePayload()
         val json = BackupCodec.toJson(original)

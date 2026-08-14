@@ -62,7 +62,7 @@ object CsvReportGenerator {
     }
 
     private fun taskDetail(task: DailyTask, record: CheckInRecord?): String {
-        return if (task.taskType == "NUMBER") {
+        return if (task.taskType == "NUMBER" || task.taskType == "TIMER") {
             val value = record?.value?.toString().orEmpty()
             val target = task.targetValue?.toString()
             if (target != null) "${task.taskName} $value/$target" else "${task.taskName} $value"
