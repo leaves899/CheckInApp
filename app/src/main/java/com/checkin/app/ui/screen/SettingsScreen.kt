@@ -70,6 +70,11 @@ fun SettingsScreen(
     ) { uri ->
         uri?.let { viewModel.exportBackup(it, resolver) }
     }
+    val reportExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { viewModel.exportWeeklyReport(it, resolver) }
+    }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> pendingImportUri = uri }
@@ -165,6 +170,15 @@ fun SettingsScreen(
                 onClick = {
                     val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                     exportLauncher.launch("checkin-backup-$stamp.json")
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingsButtonItem(
+                title = "📤 导出周报",
+                subtitle = "导出本周完成率与打卡明细 (CSV)",
+                onClick = {
+                    val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                    reportExportLauncher.launch("checkin-weekly-$stamp.csv")
                 }
             )
             Spacer(modifier = Modifier.height(8.dp))

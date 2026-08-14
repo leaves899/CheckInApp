@@ -10,7 +10,10 @@ import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.backup.BackupService
 import com.checkin.app.data.database.dao.ReminderSettingDao
 import com.checkin.app.data.model.ReminderSetting
+import com.checkin.app.data.repository.RecordRepository
+import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.reminder.ReminderScheduler
+import com.checkin.app.domain.report.CsvReportGenerator
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.viewmodel.DARK_MODE_KEY
 import com.checkin.app.viewmodel.settingsDataStore
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import javax.inject.Inject
 
 /** 设置视图模型，管理提醒、外观和本地数据操作状态。 */
@@ -32,6 +36,8 @@ class SettingsViewModel @Inject constructor(
     private val reminderScheduler: ReminderScheduler,
     private val backupService: BackupService,
     private val dataGenerationSignal: DataGenerationSignal,
+    private val templateRepository: TemplateRepository,
+    private val recordRepository: RecordRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -162,6 +168,35 @@ class SettingsViewModel @Inject constructor(
                 _message.value = "数据备份失败: ${e.message}"
             }
         }
+    }
+
+    /** 导出本周打卡周报（CSV）。 */
+    fun exportWeeklyReport(uri: Uri, resolver: ContentResolver) {
+        viewModelScope.launch {
+            try {
+                val csv = withContext(Dispatchers.IO) { buildWeeklyReportCsv() }
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { output ->
+                        output.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: error("无法打开导出文件")
+                }
+                _message.value = "周报已导出"
+            } catch (e: Exception) {
+                _message.value = "周报导出失败: ${e.message}"
+            }
+        }
+    }
+
+    private suspend fun buildWeeklyReportCsv(): String {
+        val today = LocalDate.now()
+        val weekStart = today.minusDays(today.dayOfWeek.value - 1L)
+        val template = templateRepository.getCurrentTemplateOnce()
+        val tasks = template?.let { templateRepository.getTasksByTemplateOnce(it.id) } ?: emptyList()
+        val tasksByDay = tasks.groupBy { it.dayOfWeek }
+        val records = recordRepository
+            .getRecordsByDateRange(weekStart.toString(), weekStart.plusDays(6).toString())
+            .first()
+        return CsvReportGenerator.generateWeeklyReport(weekStart, tasksByDay, records)
     }
 
     fun importBackup(uri: Uri, resolver: ContentResolver) {
