@@ -56,6 +56,16 @@
   + HomeViewModel 多模板合并 3 用例 + StatisticsViewModel 合并 1 用例 + TemplateViewModel 停用 1 用例
 - 测试基线：**16 套件 150 用例** × debug/release
 
+
+### R13 模板分享（Markdown 复制 / 系统分享）
+- 新增 `domain/template/TemplateShareFormatter`（纯逻辑）：生成分享文本——
+  内容无标题时补 `# 模板名`、描述以 blockquote 附注、原 Markdown 原样保留；
+  顺序保证文本始终以标题开头
+- UI：TemplateCard 新增“复制”（ContentCopy → 剪贴板 + Toast 反馈）与
+  “分享”（ACTION_SEND text/markdown + EXTRA_SUBJECT 模板名 → 系统分享面板）
+- 单测 +6：TemplateShareFormatterTest 新套件（标题补全/不重复/描述附注/空描述/内容保留/节序）
+- 测试基线：**17 套件 156 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

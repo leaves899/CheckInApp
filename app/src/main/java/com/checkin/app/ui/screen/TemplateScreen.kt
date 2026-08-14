@@ -1,5 +1,7 @@
 package com.checkin.app.ui.screen
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -17,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,10 +36,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.domain.template.TemplateShareFormatter
 import com.checkin.app.ui.theme.AppColors
 import com.checkin.app.ui.viewmodel.TemplateViewModel
 
@@ -59,6 +67,8 @@ fun TemplateScreen(
     }
 
     val templates by viewModel.templates.collectAsState()
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -146,7 +156,22 @@ fun TemplateScreen(
                                 viewModel.activateTemplate(template)
                             }
                         },
-                        onDelete = { viewModel.deleteTemplate(template) }
+                        onDelete = { viewModel.deleteTemplate(template) },
+                        onCopy = {
+                            clipboard.setText(
+                                AnnotatedString(TemplateShareFormatter.format(template))
+                            )
+                            Toast.makeText(context, "已复制模板 Markdown", Toast.LENGTH_SHORT).show()
+                        },
+                        onShare = {
+                            val text = TemplateShareFormatter.format(template)
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/markdown"
+                                putExtra(Intent.EXTRA_SUBJECT, template.name)
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "分享模板"))
+                        }
                     )
                 }
             }
@@ -162,7 +187,9 @@ fun TemplateCard(
     template: PlanTemplate,
     onClick: () -> Unit,
     onDelete: () -> Unit,
-    onActivate: () -> Unit = {}
+    onActivate: () -> Unit = {},
+    onCopy: () -> Unit = {},
+    onShare: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -217,6 +244,24 @@ fun TemplateCard(
                         tint = AppColors.RingPrimary
                     )
                 }
+            }
+
+            // 复制模板 Markdown
+            IconButton(onClick = onCopy) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = "复制模板 Markdown",
+                    tint = AppColors.TextSecondary
+                )
+            }
+
+            // 系统分享
+            IconButton(onClick = onShare) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "分享模板",
+                    tint = AppColors.TextSecondary
+                )
             }
 
             // 删除按钮
