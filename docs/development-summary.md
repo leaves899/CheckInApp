@@ -188,6 +188,17 @@
 - 单测 +11：TrainingCycleCalculator 8（解析/非法段/空/往返/首周/阶段切换/完成/空）+ HomeViewModel 3
 - 测试基线：**29 套件 233 用例** × debug/release
 
+
+### R26 自动备份（本地定期备份）
+- `AutoBackupPolicy`（纯逻辑）：备份文件名（时间戳）+ 保留策略（按修改时间保留最近 7 份）
+- `AutoBackupScheduler`（AlarmManager）：每天凌晨 3 点触发；`AutoBackupReceiver`（Hilt + goAsync）
+  执行 `AutoBackupController.runAutoBackup`（导出 JSON → filesDir/auto-backup/ → 清理旧份）
+- 设置：设置页“💾 自动备份”开关（默认关，开启即调度、关闭即取消）；
+  应用启动时按开关恢复调度；Manifest 注册 receiver
+- 说明：R26 原计划为 Health Connect（决策点默认不做），按路线图自主决策替换为本地自动备份
+- 单测 +6：AutoBackupPolicy 4（文件名/保留策略/限额内/空）+ AutoBackupController 2（Robolectric 写文件/清理）
+- 测试基线：**31 套件 239 用例** × debug/release（达成 30+ 套件目标）
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

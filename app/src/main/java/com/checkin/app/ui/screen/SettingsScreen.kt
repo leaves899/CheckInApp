@@ -169,6 +169,16 @@ fun SettingsScreen(
             )
 
             Spacer(modifier = Modifier.height(12.dp))
+            // 自动备份（v2.0 数据安全）
+            val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsState()
+            SettingsSwitchItem(
+                title = "💾 自动备份",
+                subtitle = "每天凌晨自动备份到应用目录（保留最近 7 份）",
+                checked = autoBackupEnabled,
+                onCheckedChange = viewModel::toggleAutoBackup
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
             // 语言选择（v2.0 多语言）
             val languageCode by viewModel.languageCode.collectAsState()
             SettingsLanguageItem(

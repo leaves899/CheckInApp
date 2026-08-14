@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.checkin.app.data.backup.AutoBackupScheduler
 import com.checkin.app.data.backup.BackupService
 import com.checkin.app.data.database.dao.ReminderSettingDao
 import com.checkin.app.data.prefs.CycleRepository
@@ -18,6 +19,7 @@ import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.reminder.ReminderScheduler
 import com.checkin.app.domain.report.CsvReportGenerator
 import com.checkin.app.domain.signal.DataGenerationSignal
+import com.checkin.app.viewmodel.AUTO_BACKUP_KEY
 import com.checkin.app.viewmodel.DARK_MODE_KEY
 import com.checkin.app.viewmodel.settingsDataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val recordRepository: RecordRepository,
     private val languageRepository: LanguageRepository,
     private val cycleRepository: CycleRepository,
+    private val autoBackupScheduler: AutoBackupScheduler,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -72,6 +75,9 @@ class SettingsViewModel @Inject constructor(
     private val _cycleConfig = MutableStateFlow("")
     val cycleConfig: StateFlow<String> = _cycleConfig.asStateFlow()
 
+    private val _autoBackupEnabled = MutableStateFlow(false)
+    val autoBackupEnabled: StateFlow<Boolean> = _autoBackupEnabled.asStateFlow()
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -98,12 +104,26 @@ class SettingsViewModel @Inject constructor(
             try {
                 val prefs = context.settingsDataStore.data.first()
                 _darkModeEnabled.value = prefs[DARK_MODE_KEY] ?: isSystemDark
+                _autoBackupEnabled.value = prefs[AUTO_BACKUP_KEY] ?: false
             } catch (_: Exception) {
                 _darkModeEnabled.value = isSystemDark
             }
 
             _languageCode.value = languageRepository.languageCode.first()
             _cycleConfig.value = cycleRepository.config.first()
+        }
+    }
+
+    /** 切换自动备份：开启时调度每日备份，关闭时取消。 */
+    fun toggleAutoBackup(enabled: Boolean) {
+        viewModelScope.launch {
+            context.settingsDataStore.edit { it[AUTO_BACKUP_KEY] = enabled }
+            _autoBackupEnabled.value = enabled
+            if (enabled) {
+                autoBackupScheduler.schedule()
+            } else {
+                autoBackupScheduler.cancel()
+            }
         }
     }
 

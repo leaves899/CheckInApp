@@ -42,6 +42,11 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".data.backup.AutoBackupReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <!-- 桌面小部件（今日打卡进度） -->
         <receiver
             android:name=".ui.widget.CheckInWidgetProvider"

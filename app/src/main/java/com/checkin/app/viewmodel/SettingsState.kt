@@ -17,13 +17,19 @@ import kotlinx.coroutines.flow.map
  * 设置状态
  */
 data class SettingsState(
-    val isDarkMode: Boolean
+    val isDarkMode: Boolean,
+    val autoBackupEnabled: Boolean = false
 )
 
 /**
  * 深色模式设置的 Key
  */
 val DARK_MODE_KEY = booleanPreferencesKey("dark_mode_enabled")
+
+/**
+ * 自动备份开关的 Key
+ */
+val AUTO_BACKUP_KEY = booleanPreferencesKey("auto_backup_enabled")
 
 /**
  * 获取设置状态的 Flow
@@ -33,8 +39,12 @@ fun Context.getSettingsState(): Flow<SettingsState> {
         val nightModeFlags = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val isSystemDark = nightModeFlags == Configuration.UI_MODE_NIGHT_YES
         val isDarkMode = preferences[DARK_MODE_KEY] ?: isSystemDark
+        val autoBackupEnabled = preferences[AUTO_BACKUP_KEY] ?: false
 
-        SettingsState(isDarkMode = isDarkMode)
+        SettingsState(
+            isDarkMode = isDarkMode,
+            autoBackupEnabled = autoBackupEnabled
+        )
     }
 }
 
