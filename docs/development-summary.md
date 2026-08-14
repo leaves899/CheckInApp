@@ -321,6 +321,13 @@
   GoalRepositoryTest（4：查询/插入/删除/更新）、BodyMetricRepositoryTest（4：查询/upsert 插入/upsert 更新/全量）
 - 测试基线：**46 套件 310 用例** × debug/release —— **达成 300+ 用例目标** 🎯
 
+
+### R40 发布元数据契约（替代上架准备决策项）
+- `ReleaseMetadataTest`（新套件）：迁移覆盖至 v6、备份 schema 版本、自动备份保留 7 份、
+  崩溃日志保留 10 份、语言代码集合、主题色板数量——发布前防止关键常量意外破坏
+- release-checklist 新增“0. 自动化自检”章节（质量门命令 + 契约测试清单）
+- 单测 +6；测试基线：**47 套件 316 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

@@ -1,4 +1,20 @@
-# 内测发布检查清单（v2.1.0）
+# 内测发布检查清单（v2.2.0）
+
+## 0. 自动化自检（发布前必须全绿）
+
+质量门覆盖（CI 同款）：
+
+```powershell
+.\gradlew.bat test            # 46 套件 310+ 用例（debug/release）
+.\gradlew.bat lint            # 0 issue
+.\gradlew.bat assembleDebug   # debug APK
+.\gradlew.bat assembleRelease # release APK
+```
+
+自动化契约测试（发布元数据，防止意外破坏）：
+- ReleaseMetadataTest：DB schema 版本、备份 schema 版本、自动备份/崩溃日志保留数、语言代码、主题色板
+- PackagingConfigTest：proguard 规则、launcher 标识资源、Manifest 引用
+- AppDatabaseMigrationTest：全部迁移（1→2 … 5→6）
 
 ## 1. 构建
 
