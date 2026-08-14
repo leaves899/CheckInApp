@@ -12,12 +12,17 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * 模板视图模型
  * 管理训练计划模板的创建、编辑、删除与编辑器校验状态
+ *
+ * 编辑器输入防抖：文本内容/名称/描述立即更新（文本框绑定、脏标记即时），
+ * 而耗时的 Markdown 解析校验（canSave / 校验信息 / 预览任务）在输入停顿
+ * [EDITOR_DEBOUNCE_MILLIS] 毫秒后才执行，避免每个按键都触发整表解析。
  */
 @HiltViewModel
 class TemplateViewModel @Inject constructor(
@@ -25,6 +30,11 @@ class TemplateViewModel @Inject constructor(
     private val markdownParser: MarkdownParser,
     private val defaultTemplateInitializer: DefaultTemplateInitializer
 ) : ViewModel() {
+
+    companion object {
+        /** 编辑器校验防抖窗口（毫秒）。 */
+        const val EDITOR_DEBOUNCE_MILLIS = 300L
+    }
 
     private val _templates = MutableStateFlow<List<PlanTemplate>>(emptyList())
     val templates: StateFlow<List<PlanTemplate>> = _templates.asStateFlow()
@@ -73,6 +83,17 @@ class TemplateViewModel @Inject constructor(
     private var baselineName: String = ""
     private var baselineDescription: String = ""
     private var baselineMarkdown: String = ""
+
+    /** 每次编辑器输入自增；配合 [debounce] 实现校验防抖。 */
+    private val editorInputSignal = MutableStateFlow(0L)
+
+    init {
+        viewModelScope.launch {
+            editorInputSignal
+                .debounce(EDITOR_DEBOUNCE_MILLIS)
+                .collect { runValidation() }
+        }
+    }
 
     fun loadTemplates() {
         if (templatesLoaded) return
@@ -179,12 +200,14 @@ class TemplateViewModel @Inject constructor(
 
     fun updateEditorName(name: String) {
         _editorName.value = name
-        recomputeEditorState()
+        updateDirtyImmediately()
+        editorInputSignal.value += 1
     }
 
     fun updateEditorDescription(description: String) {
         _editorDescription.value = description
-        recomputeEditorState()
+        updateDirtyImmediately()
+        editorInputSignal.value += 1
     }
 
     fun updateEditorMarkdown(markdown: String) {
@@ -203,7 +226,8 @@ class TemplateViewModel @Inject constructor(
                 _editorDescription.value = description
             }
         }
-        recomputeEditorState()
+        updateDirtyImmediately()
+        editorInputSignal.value += 1
     }
 
     fun previewCurrentMarkdown() {
@@ -211,7 +235,8 @@ class TemplateViewModel @Inject constructor(
         recomputeEditorState()
     }
 
-    private fun recomputeEditorState() {
+    /** 立即重算脏标记（廉价，支撑返回确认对话框）。 */
+    private fun updateDirtyImmediately() {
         _isDirty.value = TemplateEditorValidator.isDirty(
             baselineName = baselineName,
             baselineDescription = baselineDescription,
@@ -220,6 +245,10 @@ class TemplateViewModel @Inject constructor(
             description = _editorDescription.value,
             markdown = _editorMarkdown.value
         )
+    }
+
+    /** 重算校验状态（canSave / 校验信息 / 预览任务），含 Markdown 解析。 */
+    private fun runValidation() {
         val result = TemplateEditorValidator.validate(
             name = _editorName.value,
             markdown = _editorMarkdown.value,
@@ -232,6 +261,11 @@ class TemplateViewModel @Inject constructor(
         } else if (_editorMarkdown.value.isBlank()) {
             _parsedTasks.value = emptyMap()
         }
+    }
+
+    private fun recomputeEditorState() {
+        updateDirtyImmediately()
+        runValidation()
     }
 
     fun saveFromEditor() {
