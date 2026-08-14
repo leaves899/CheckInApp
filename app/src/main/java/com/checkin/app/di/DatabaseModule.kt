@@ -7,6 +7,7 @@ import com.checkin.app.data.database.dao.CheckInRecordDao
 import com.checkin.app.data.database.dao.DailyTaskDao
 import com.checkin.app.data.database.dao.PlanTemplateDao
 import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.data.database.dao.TrainingGoalDao
 import com.checkin.app.data.database.dao.WeeklySummaryDao
 import dagger.Module
 import dagger.Provides
@@ -32,7 +33,8 @@ object DatabaseModule {
         ).addMigrations(
             AppDatabase.MIGRATION_1_2,
             AppDatabase.MIGRATION_2_3,
-            AppDatabase.MIGRATION_3_4
+            AppDatabase.MIGRATION_3_4,
+            AppDatabase.MIGRATION_4_5
         ).build()
     }
 
@@ -59,5 +61,10 @@ object DatabaseModule {
     @Provides
     fun provideReminderSettingDao(database: AppDatabase): ReminderSettingDao {
         return database.reminderSettingDao()
+    }
+
+    @Provides
+    fun provideTrainingGoalDao(database: AppDatabase): TrainingGoalDao {
+        return database.trainingGoalDao()
     }
 }

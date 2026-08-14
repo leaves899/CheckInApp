@@ -74,6 +74,21 @@
 - 测试基线：**17 套件 156 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
 - 下一里程碑：v1.3 目标与成就（R15 起）
 
+
+## v1.3 里程碑新增（2026-08-15）
+
+### R15 目标与里程碑
+- **TrainingGoal 实体**（训练目标）：标题 / 分类 / 目标值 / 单位 / 开始日期 / 截止日期 / 达成标记
+- **DB version 4→5** + `MIGRATION_4_5`（CREATE TABLE training_goals）；DatabaseModule 注册迁移与 DAO
+- `GoalProgressCalculator`（纯逻辑）：按分类 + 日期范围自动累计打卡数值（如“跑步累计 100 公里”），
+  进度比例 0..1 钳制、达成判定（值 ≥ 目标）、忽略已归档任务
+- `GoalRepository` / `GoalViewModel`：目标增删、达成标记切换、实时进度加载（数据变更信号驱动）
+- UI：统计页新增“🎯 目标”区块（进度条 + 当前/目标 + 新建对话框 + 删除/标记达成）
+- 备份：BackupPayload 新增 goals 数组（旧 JSON 兼容缺省为空）；导入后**保留多模板 isActive 状态**
+  （修复 R12 后残留的“强制单 active”逻辑）
+- 单测 +18：迁移 4→5、GoalProgressCalculator 7、BackupCodec goals 3、GoalViewModel 7
+- 测试基线：**19 套件 174 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

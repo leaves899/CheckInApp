@@ -38,7 +38,8 @@ class BackupService @Inject constructor(
                 tasks = database.dailyTaskDao().getAllTasksOnce(),
                 records = database.checkInRecordDao().getAllRecordsOnce(),
                 weeklySummaries = database.weeklySummaryDao().getAllSummariesOnce(),
-                reminderSetting = database.reminderSettingDao().getReminderSettingOnce()
+                reminderSetting = database.reminderSettingDao().getReminderSettingOnce(),
+                goals = database.trainingGoalDao().getAllGoalsOnce()
             )
         }
         return BackupCodec.toJson(payload)
@@ -70,27 +71,22 @@ class BackupService @Inject constructor(
         val recordDao = database.checkInRecordDao()
         val summaryDao = database.weeklySummaryDao()
         val reminderDao = database.reminderSettingDao()
+        val goalDao = database.trainingGoalDao()
 
         recordDao.deleteAll()
         taskDao.deleteAll()
         templateDao.deleteAll()
         summaryDao.deleteAll()
         reminderDao.deleteAll()
+        goalDao.deleteAll()
 
         if (payload.templates.isNotEmpty()) templateDao.insertAll(payload.templates)
         if (payload.tasks.isNotEmpty()) taskDao.insertAll(payload.tasks)
         if (payload.records.isNotEmpty()) recordDao.insertAll(payload.records)
         if (payload.weeklySummaries.isNotEmpty()) summaryDao.insertAll(payload.weeklySummaries)
         payload.reminderSetting?.let { reminderDao.insert(it) }
-
-        val activeTemplate = payload.templates
-            .filter { it.isActive }
-            .maxByOrNull { it.createdAt }
-            ?: payload.templates.maxByOrNull { it.createdAt }
-        if (activeTemplate != null) {
-            templateDao.deactivateAll()
-            templateDao.activate(activeTemplate.id)
-        }
+        if (payload.goals.isNotEmpty()) goalDao.insertAll(payload.goals)
+        // 多模板并行：原样保留备份中的 isActive 状态，不再强制单 active
     }
 
     private fun writeRecoverySnapshot(json: String): String {

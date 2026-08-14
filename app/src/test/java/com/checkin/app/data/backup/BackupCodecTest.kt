@@ -211,6 +211,65 @@ class BackupCodecTest {
         BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
     }
 
+
+    @Test
+    fun roundTrip_preservesGoals() {
+        val goal = com.checkin.app.data.model.TrainingGoal(
+            id = 1L,
+            title = "跑步累计 100 公里",
+            category = com.checkin.app.data.model.TaskCategory.RUNNING,
+            targetValue = 100,
+            unit = "km",
+            startDate = "2024-01-01",
+            deadline = "2024-12-31",
+            createdAt = 100L,
+            isAchieved = false
+        )
+        val payload = samplePayload().copy(goals = listOf(goal))
+
+        val restored = BackupCodec.parseAndValidate(BackupCodec.toJson(payload))
+
+        assertEquals(1, restored.goals.size)
+        val g = restored.goals.single()
+        assertEquals("跑步累计 100 公里", g.title)
+        assertEquals(com.checkin.app.data.model.TaskCategory.RUNNING, g.category)
+        assertEquals(100, g.targetValue)
+        assertEquals("km", g.unit)
+        assertEquals("2024-01-01", g.startDate)
+        assertEquals("2024-12-31", g.deadline)
+    }
+
+    @Test
+    fun parse_legacyJsonWithoutGoals_defaultsToEmpty() {
+        val payload = samplePayload()
+        val json = BackupCodec.toJson(payload)
+        val root = org.json.JSONObject(json)
+        root.remove("goals")
+
+        val restored = BackupCodec.parseAndValidate(root.toString())
+
+        assertTrue(restored.goals.isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun duplicateGoalIds_throws() {
+        val goal = com.checkin.app.data.model.TrainingGoal(
+            id = 1L, title = "A",
+            category = com.checkin.app.data.model.TaskCategory.OTHER,
+            targetValue = 10, unit = null,
+            startDate = "2024-01-01", deadline = null,
+            createdAt = 1L
+        )
+        val dup = goal.copy(title = "B")
+        val bad = samplePayload().copy(
+            goals = listOf(goal, dup),
+            templates = emptyList(),
+            tasks = emptyList(),
+            records = emptyList()
+        )
+        BackupCodec.parseAndValidate(BackupCodec.toJson(bad))
+    }
+
     @Test
     fun validationFailureDoesNotRequireDb() {
         // Ensures the public entry used by BackupService fails before any DB work.

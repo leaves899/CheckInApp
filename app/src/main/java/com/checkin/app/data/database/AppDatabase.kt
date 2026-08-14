@@ -9,11 +9,13 @@ import com.checkin.app.data.database.dao.CheckInRecordDao
 import com.checkin.app.data.database.dao.DailyTaskDao
 import com.checkin.app.data.database.dao.PlanTemplateDao
 import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.data.database.dao.TrainingGoalDao
 import com.checkin.app.data.database.dao.WeeklySummaryDao
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.data.model.ReminderSetting
+import com.checkin.app.data.model.TrainingGoal
 import com.checkin.app.data.model.WeeklySummary
 
 @Database(
@@ -22,9 +24,10 @@ import com.checkin.app.data.model.WeeklySummary
         DailyTask::class,
         CheckInRecord::class,
         WeeklySummary::class,
-        ReminderSetting::class
+        ReminderSetting::class,
+        TrainingGoal::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(TaskCategoryConverter::class)
@@ -34,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun checkInRecordDao(): CheckInRecordDao
     abstract fun weeklySummaryDao(): WeeklySummaryDao
     abstract fun reminderSettingDao(): ReminderSettingDao
+    abstract fun trainingGoalDao(): TrainingGoalDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -85,6 +89,23 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE check_in_records ADD COLUMN photoPath TEXT")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `training_goals` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`category` TEXT NOT NULL DEFAULT 'OTHER', " +
+                        "`targetValue` INTEGER NOT NULL, " +
+                        "`unit` TEXT, " +
+                        "`startDate` TEXT NOT NULL, " +
+                        "`deadline` TEXT, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`isAchieved` INTEGER NOT NULL DEFAULT 0)"
+                )
             }
         }
     }

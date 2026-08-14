@@ -133,6 +133,28 @@ CheckInApp（打卡助手）
 
 ---
 
+
+### 2.6 目标与成就
+
+#### 2.6.1 训练目标
+- 用户可创建训练目标（如“跑步累计 100 公里”），指定分类、目标值、单位与截止日期
+- 进度自动按同分类任务在目标日期范围内的打卡数值之和累计，实时更新
+- 目标进度条展示当前/目标值与百分比；达成后自动判定，也允许手动标记
+- 目标数据包含在本地 JSON 备份中，随备份导入/导出
+
+#### 2.6.2 目标数据模型（TrainingGoal）
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | Long | 主键，自增 |
+| title | String | 目标名称 |
+| category | TaskCategory | 关联分类（力量/跑步/核心/其他） |
+| targetValue | Int | 目标值（>0） |
+| unit | String? | 单位（km/个/次/天 等） |
+| startDate | String | 开始日期（yyyy-MM-dd） |
+| deadline | String? | 截止日期（可选） |
+| createdAt | Long | 创建时间戳 |
+| isAchieved | Boolean | 是否已达成 |
+
 ## 3. 数据模型
 
 ### 3.1 PlanTemplate（计划模板）

@@ -27,4 +27,26 @@ class AppDatabaseMigrationTest {
 
         verify { database.execSQL("ALTER TABLE check_in_records ADD COLUMN photoPath TEXT") }
     }
+
+    @Test
+    fun `v4 to v5 migration creates training_goals table`() {
+        val database = mockk<SupportSQLiteDatabase>(relaxed = true)
+
+        AppDatabase.MIGRATION_4_5.migrate(database)
+
+        verify {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `training_goals` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`category` TEXT NOT NULL DEFAULT 'OTHER', " +
+                    "`targetValue` INTEGER NOT NULL, " +
+                    "`unit` TEXT, " +
+                    "`startDate` TEXT NOT NULL, " +
+                    "`deadline` TEXT, " +
+                    "`createdAt` INTEGER NOT NULL, " +
+                    "`isAchieved` INTEGER NOT NULL DEFAULT 0)"
+            )
+        }
+    }
 }

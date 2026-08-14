@@ -5,6 +5,7 @@ import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.data.model.ReminderSetting
 import com.checkin.app.data.model.TaskCategory
+import com.checkin.app.data.model.TrainingGoal
 import com.checkin.app.data.model.WeeklySummary
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,6 +41,7 @@ object BackupCodec {
         val tasks = root.getJSONArray("tasks").toList { parseTask(it) }
         val records = root.getJSONArray("records").toList { parseRecord(it) }
         val summaries = root.optJSONArray("weeklySummaries")?.toList { parseSummary(it) }.orEmpty()
+        val goals = root.optJSONArray("goals")?.toList { parseGoal(it) }.orEmpty()
         val reminder = if (root.isNull("reminderSetting")) {
             null
         } else {
@@ -59,6 +61,11 @@ object BackupCodec {
         require(tasks.map { it.stableKey }.toSet().size == tasks.size) { "备份中存在重复任务标识" }
         require(templates.all { it.name.isNotBlank() }) { "备份中存在空模板名称" }
 
+        val goalIds = goals.map { it.id }
+        require(goalIds.size == goalIds.toSet().size) { "备份中存在重复目标ID" }
+        require(goals.all { it.title.isNotBlank() }) { "备份中存在空目标名称" }
+        require(goals.all { it.targetValue > 0 }) { "备份目标值必须大于0" }
+
         return BackupPayload(
             schemaVersion = schemaVersion,
             exportedAt = root.optLong("exportedAt", 0L),
@@ -66,7 +73,8 @@ object BackupCodec {
             tasks = tasks,
             records = records,
             weeklySummaries = summaries,
-            reminderSetting = reminder
+            reminderSetting = reminder,
+            goals = goals
         )
     }
 
@@ -85,6 +93,7 @@ object BackupCodec {
             "weeklySummaries",
             JSONArray().apply { payload.weeklySummaries.forEach { put(it.toJson()) } }
         )
+        put("goals", JSONArray().apply { payload.goals.forEach { put(it.toJson()) } })
         if (payload.reminderSetting != null) {
             put("reminderSetting", payload.reminderSetting.toJson())
         } else {
@@ -152,6 +161,30 @@ object BackupCodec {
         note = json.nullableString("note")
     )
 
+    private fun parseGoal(json: JSONObject): TrainingGoal = TrainingGoal(
+        id = json.getLong("id"),
+        title = json.getString("title"),
+        category = TaskCategory.fromToken(json.optString("category", "OTHER")),
+        targetValue = json.getInt("targetValue"),
+        unit = json.nullableString("unit"),
+        startDate = json.getString("startDate").also {
+            try {
+                LocalDate.parse(it)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("目标开始日期无效: $it", e)
+            }
+        },
+        deadline = json.nullableString("deadline")?.also {
+            try {
+                LocalDate.parse(it)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("目标截止日期无效: $it", e)
+            }
+        },
+        createdAt = json.getLong("createdAt"),
+        isAchieved = json.optBoolean("isAchieved", false)
+    )
+
     private fun parseReminder(json: JSONObject): ReminderSetting {
         val legacyEnabled = json.optBoolean("isEnabled", true)
         return ReminderSetting(
@@ -210,6 +243,18 @@ object BackupCodec {
         put("totalRunKm", totalRunKm ?: JSONObject.NULL)
         put("completionRate", completionRate)
         put("note", note ?: JSONObject.NULL)
+    }
+
+    private fun TrainingGoal.toJson() = JSONObject().apply {
+        put("id", id)
+        put("title", title)
+        put("category", category.name)
+        put("targetValue", targetValue)
+        put("unit", unit ?: JSONObject.NULL)
+        put("startDate", startDate)
+        put("deadline", deadline ?: JSONObject.NULL)
+        put("createdAt", createdAt)
+        put("isAchieved", isAchieved)
     }
 
     private fun ReminderSetting.toJson() = JSONObject().apply {
