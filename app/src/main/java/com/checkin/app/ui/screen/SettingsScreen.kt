@@ -403,6 +403,15 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("打卡助手", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
                     Text("版本 2.3.0", style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    // 更新日志（v3.0）
+                    var showChangelog by remember { mutableStateOf(false) }
+                    TextButton(onClick = { showChangelog = true }) {
+                        Text("📜 更新日志", color = AppColors.RingPrimary)
+                    }
+                    if (showChangelog) {
+                        ChangelogDialog(onDismiss = { showChangelog = false })
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(32.dp))
@@ -691,6 +700,42 @@ private fun CrashLogDialog(
         },
         dismissButton = {
             TextButton(onClick = onClear) { Text("清除", color = AppColors.Error) }
+        }
+    )
+}
+
+/** 更新日志对话框（v3.0）。 */
+@Composable
+private fun ChangelogDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("📜 更新日志") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp)
+            ) {
+                com.checkin.app.domain.release.Changelog.entries.forEach { entry ->
+                    Text(
+                        text = "v" + entry.version + " · " + entry.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = AppColors.TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    entry.highlights.forEach { highlight ->
+                        Text(
+                            text = "· " + highlight,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AppColors.TextSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
         }
     )
 }

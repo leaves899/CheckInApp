@@ -404,6 +404,13 @@
 - 单测 +4：HealthAggregator（空数据/体重变化/体脂变化/增长正号）
 - 测试基线：**55 套件 346 用例** × debug/release
 
+
+### R49 更新日志
+- `Changelog`（纯逻辑）：8 个大版本条目（版本号/标题/功能要点），entryFor 查找
+- UI：设置页关于区新增“📜 更新日志”按钮 → 对话框展示全部版本历史
+- 单测 +4：Changelog（版本覆盖/内容非空/查找/未知）
+- 测试基线：**56 套件 350 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
