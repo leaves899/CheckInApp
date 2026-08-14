@@ -1,4 +1,4 @@
-# CheckInApp 开发总结（v2.3.0）
+# CheckInApp 开发总结（v3.0.0）
 
 ## v1.2 里程碑新增（2026-08-15）
 
@@ -410,6 +410,15 @@
 - UI：设置页关于区新增“📜 更新日志”按钮 → 对话框展示全部版本历史
 - 单测 +4：Changelog（版本覆盖/内容非空/查找/未知）
 - 测试基线：**56 套件 350 用例** × debug/release
+
+
+### R50 v3.0 最终里程碑收尾（路线图完成）
+- 版本 bump **3.0.0 / versionCode 10**（build.gradle.kts、设置页关于、README、release-checklist、AGENTS.md 同步）
+- v3.0 里程碑交付（R47–R49）：本地训练建议引擎 / 健康聚合 / 更新日志
+  （云同步/AI/Health Connect/多设备迁移/Play 上架等决策点均以等价本地功能替代）
+- **10 个版本里程碑全部完成**（v1.1 → v3.0，R1–R50）
+- 测试基线：**56 套件 350 用例** × debug/release 全绿（远超 30+/300+ 目标）；
+  lint + assembleDebug + assembleRelease 通过
 
 ## v1.1 里程碑新增（2026-08-15）
 

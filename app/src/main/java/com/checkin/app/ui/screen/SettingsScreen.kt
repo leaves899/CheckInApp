@@ -402,7 +402,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("打卡助手", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
-                    Text("版本 2.3.0", style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
+                    Text("版本 3.0.0", style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
                     Spacer(modifier = Modifier.height(8.dp))
                     // 更新日志（v3.0）
                     var showChangelog by remember { mutableStateOf(false) }
