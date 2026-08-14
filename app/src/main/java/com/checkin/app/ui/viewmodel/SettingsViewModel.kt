@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.backup.AutoBackupScheduler
 import com.checkin.app.data.backup.BackupService
 import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.domain.backup.EncryptedBackupCodec
 import com.checkin.app.data.prefs.CycleRepository
 import com.checkin.app.data.prefs.LanguageCode
 import com.checkin.app.data.prefs.LanguageRepository
@@ -21,6 +22,7 @@ import com.checkin.app.domain.report.CsvReportGenerator
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.viewmodel.AUTO_BACKUP_KEY
+import com.checkin.app.viewmodel.BACKUP_PASSWORD_KEY
 import com.checkin.app.viewmodel.DARK_MODE_KEY
 import com.checkin.app.viewmodel.THEME_KEY
 import com.checkin.app.viewmodel.settingsDataStore
@@ -83,6 +85,9 @@ class SettingsViewModel @Inject constructor(
     private val _themeId = MutableStateFlow("default")
     val themeId: StateFlow<String> = _themeId.asStateFlow()
 
+    private val _backupPassword = MutableStateFlow("")
+    val backupPassword: StateFlow<String> = _backupPassword.asStateFlow()
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -111,6 +116,7 @@ class SettingsViewModel @Inject constructor(
                 _darkModeEnabled.value = prefs[DARK_MODE_KEY] ?: isSystemDark
                 _autoBackupEnabled.value = prefs[AUTO_BACKUP_KEY] ?: false
                 _themeId.value = prefs[THEME_KEY] ?: "default"
+                _backupPassword.value = prefs[BACKUP_PASSWORD_KEY] ?: ""
             } catch (_: Exception) {
                 _darkModeEnabled.value = isSystemDark
             }
@@ -126,6 +132,40 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             context.settingsDataStore.edit { it[THEME_KEY] = themeId }
             _themeId.value = themeId
+        }
+    }
+
+    /** 设置加密备份密码（空 = 关闭加密，自动备份写明文）。 */
+    fun setBackupPassword(password: String) {
+        viewModelScope.launch {
+            context.settingsDataStore.edit { it[BACKUP_PASSWORD_KEY] = password }
+            _backupPassword.value = password
+        }
+    }
+
+    /** 导入加密备份：解密后复用 [importBackup] 校验/恢复流程。 */
+    fun importEncryptedBackup(uri: Uri, resolver: ContentResolver, password: String) {
+        viewModelScope.launch {
+            try {
+                val encrypted = withContext(Dispatchers.IO) {
+                    resolver.openInputStream(uri)?.use { input ->
+                        input.readBytes().toString(Charsets.UTF_8)
+                    } ?: error("无法打开备份文件")
+                }
+                val json = try {
+                    EncryptedBackupCodec.decrypt(encrypted, password)
+                } catch (e: Exception) {
+                    _message.value = "解密失败：密码错误或文件已损坏"
+                    return@launch
+                }
+                val result = withContext(Dispatchers.IO) { backupService.importJson(json) }
+                refreshAfterImport()
+                dataGenerationSignal.notifyDataChanged()
+                val recoveryHint = result.recoveryFilePath?.let { "（已自动保存恢复快照）" }.orEmpty()
+                _message.value = "加密备份恢复成功$recoveryHint"
+            } catch (e: Exception) {
+                _message.value = "加密备份恢复失败: " + e.message
+            }
         }
     }
 

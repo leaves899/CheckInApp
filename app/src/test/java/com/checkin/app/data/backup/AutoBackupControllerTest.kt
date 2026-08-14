@@ -33,6 +33,21 @@ class AutoBackupControllerTest {
     }
 
     @Test
+    fun `runAutoBackup with password writes encrypted file`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val backupService = mockk<BackupService>(relaxed = true)
+        coEvery { backupService.exportJson() } returns "{\"schemaVersion\":1}"
+        val controller = AutoBackupController(context, backupService)
+
+        val path = controller.runAutoBackup(encryptionPassword = "secret")
+
+        assertNotNull(path)
+        val content = File(path!!).readText()
+        assertTrue(com.checkin.app.domain.backup.EncryptedBackupCodec.isEncrypted(content))
+        assertTrue(!content.contains("schemaVersion"))
+    }
+
+    @Test
     fun `runAutoBackup keeps only newest backups`() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val backupService = mockk<BackupService>(relaxed = true)

@@ -249,6 +249,17 @@
 - 单测 +10：DayRotationCalculator 6 + HomeViewModel 2（合并/排除）+ TemplateViewModel 2（保存/清除）
 - 测试基线：**35 套件 269 用例** × debug/release
 
+
+### R32 自动加密备份
+- `EncryptedBackupCodec`（纯逻辑，JVM 可测）：AES-256/GCM + PBKDF2（10 万轮）密钥派生，
+  base64(iv+密文+tag)，带 MAGIC 前缀识别加密格式；错误密码/篡改抛异常
+- `AutoBackupController.runAutoBackup(password)`：配置密码时自动备份写加密内容；
+  `AutoBackupReceiver` 读取设置密码加密
+- 设置：新增“🔐 加密备份”密码设置（存 DataStore，空密码关闭加密）与“📂 导入加密备份”
+  （文件选择 + 密码 → 解密 → 复用校验/恢复流程）
+- 单测 +8：EncryptedBackupCodec 7（加密格式/往返/错密码/篡改/明文拒绝/空密码/MAGIC）+ Controller 1
+- 测试基线：**36 套件 277 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

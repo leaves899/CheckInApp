@@ -39,6 +39,11 @@ val AUTO_BACKUP_KEY = booleanPreferencesKey("auto_backup_enabled")
 val THEME_KEY = stringPreferencesKey("theme_id")
 
 /**
+ * 加密备份密码的 Key
+ */
+val BACKUP_PASSWORD_KEY = stringPreferencesKey("backup_password")
+
+/**
  * 获取设置状态的 Flow
  */
 fun Context.getSettingsState(): Flow<SettingsState> {

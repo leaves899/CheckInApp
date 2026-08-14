@@ -3,10 +3,13 @@ package com.checkin.app.data.backup
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.checkin.app.viewmodel.BACKUP_PASSWORD_KEY
+import com.checkin.app.viewmodel.settingsDataStore
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -25,7 +28,9 @@ class AutoBackupReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         scope.launch {
             try {
-                autoBackupController.runAutoBackup()
+                // 若配置了加密密码则备份加密内容
+                val password = context.settingsDataStore.data.first()[BACKUP_PASSWORD_KEY] ?: ""
+                autoBackupController.runAutoBackup(encryptionPassword = password.ifBlank { null })
             } finally {
                 pendingResult.finish()
             }

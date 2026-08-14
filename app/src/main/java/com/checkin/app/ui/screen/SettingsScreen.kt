@@ -201,6 +201,48 @@ fun SettingsScreen(
                 onCheckedChange = viewModel::toggleAutoBackup
             )
 
+            Spacer(modifier = Modifier.height(8.dp))
+            // 加密备份（v2.1）
+            val backupPassword by viewModel.backupPassword.collectAsState()
+            var showPasswordDialog by remember { mutableStateOf(false) }
+            SettingsButtonItem(
+                title = "🔐 加密备份" + (if (backupPassword.isBlank()) "（未开启）" else "（已开启）"),
+                subtitle = if (backupPassword.isBlank()) "设置密码后自动备份将加密保存" else "自动备份将以 AES 加密保存",
+                onClick = { showPasswordDialog = true }
+            )
+            if (showPasswordDialog) {
+                BackupPasswordDialog(
+                    current = backupPassword,
+                    onSave = { password ->
+                        viewModel.setBackupPassword(password)
+                        showPasswordDialog = false
+                    },
+                    onDismiss = { showPasswordDialog = false }
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            // 导入加密备份（v2.1）
+            var pendingEncryptedUri by remember { mutableStateOf<android.net.Uri?>(null) }
+            val encryptedImportLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.GetContent()
+            ) { uri ->
+                if (uri != null) pendingEncryptedUri = uri
+            }
+            SettingsButtonItem(
+                title = "📂 导入加密备份",
+                subtitle = "选择加密备份文件并输入密码恢复数据",
+                onClick = { encryptedImportLauncher.launch("*/*") }
+            )
+            pendingEncryptedUri?.let { uri ->
+                EncryptedImportDialog(
+                    onConfirm = { password ->
+                        viewModel.importEncryptedBackup(uri, resolver, password)
+                        pendingEncryptedUri = null
+                    },
+                    onDismiss = { pendingEncryptedUri = null }
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
             // 语言选择（v2.0 多语言）
             val languageCode by viewModel.languageCode.collectAsState()
@@ -466,6 +508,79 @@ private fun SettingsLanguageItem(
 }
 
 
+
+/** 加密备份密码设置对话框。 */
+@Composable
+private fun BackupPasswordDialog(
+    current: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var password by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🔐 加密备份") },
+        text = {
+            Column {
+                Text(
+                    text = "设置密码后，自动备份内容将以 AES-256 加密保存（密码仅存于本机）。清空密码可关闭加密。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("加密密码") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(password) }) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}
+
+/** 导入加密备份：输入密码。 */
+@Composable
+private fun EncryptedImportDialog(
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("📂 导入加密备份") },
+        text = {
+            Column {
+                Text(
+                    text = "请输入创建备份时设置的密码：",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("密码") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(password) }) { Text("恢复") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}
 /** 主题色选择项：预设色板 chips。 */
 @Composable
 private fun ThemeColorItem(
