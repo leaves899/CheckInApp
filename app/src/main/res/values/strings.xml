@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">打卡助手</string>
+    <string name="widget_description">查看今日打卡进度与连续天数</string>
 </resources>

@@ -145,6 +145,17 @@
 - 测试基线：**25 套件 206 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
 - 下一里程碑：v2.0 平台能力（R22 起）
 
+
+## v2.0 里程碑新增（2026-08-15）
+
+### R22 桌面小部件
+- `CheckInWidgetProvider`（AppWidgetProvider + Hilt @AndroidEntryPoint + goAsync 异步查询 Room）：
+  展示今日完成率/任务进度/连续打卡，点击打开应用，30 分钟周期刷新
+- `CheckInWidgetDataCalculator`（纯逻辑）：任务+记录 → 小部件数据（完成率/完成数/总数/连续）
+- 资源：widget_check_in 布局 + check_in_widget_info（4×2 可调尺寸）+ Manifest 注册
+- 单测 +3：CheckInWidgetDataCalculator（完成率/休息日/连续）
+- 测试基线：**26 套件 209 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
