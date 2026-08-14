@@ -348,6 +348,16 @@
 - 单测 +5：ShareCardLayout 3 + ShareCardPainter 2
 - 测试基线：**49 套件 321 用例** × debug/release
 
+
+### R43 模板二维码
+- 依赖：`com.google.zxing:core:3.5.3`
+- `QrContent`（纯逻辑）：二维码内容容量校验（≤2000 字节，空白/超长拒绝）
+- `QrCodeGenerator`（ZXing）：文本 → QR 像素数组（ARGB，白底黑点）
+- UI：模板卡片新增“📱 二维码”按钮 → 对话框显示二维码（内容 = 分享文本，
+  与 R24 导入闭环）+ 复制内容/超长提示
+- 单测 +5：QrContent 3（合法/空白/超长）+ QrCodeGenerator 2（Robolectric 像素/空白）
+- 测试基线：**51 套件 326 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

@@ -151,6 +151,7 @@ dependencies {
 
     // Core KTX
     implementation("androidx.core:core-ktx:1.12.0")
+implementation("com.google.zxing:core:3.5.3")
 
     // Vico charts (statistics visualization); 1.15.x keeps androidx.core 1.13
     // and kotlin-stdlib 2.0 metadata, both consumable on compileSdk 34 / Kotlin 1.9

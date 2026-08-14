@@ -4,6 +4,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -47,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -83,6 +87,7 @@ fun TemplateScreen(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var rotationTemplate by remember { mutableStateOf<PlanTemplate?>(null) }
+    var qrTemplate by remember { mutableStateOf<PlanTemplate?>(null) }
 
     // 循环计划配置对话框
     rotationTemplate?.let { template ->
@@ -91,6 +96,15 @@ fun TemplateScreen(
             currentDays = rotationConfig[template.id],
             onSave = { days -> viewModel.setTemplateDays(template.id, days) },
             onDismiss = { rotationTemplate = null }
+        )
+    }
+
+    // 模板二维码对话框（v2.3）
+    qrTemplate?.let { template ->
+        QrCodeDialog(
+            content = TemplateShareFormatter.format(template),
+            templateName = template.name,
+            onDismiss = { qrTemplate = null }
         )
     }
 
@@ -214,6 +228,7 @@ fun TemplateScreen(
                         },
                         onDelete = { viewModel.deleteTemplate(template) },
                         onRotation = { rotationTemplate = template },
+                        onQr = { qrTemplate = template },
                         onCopy = {
                             clipboard.setText(
                                 AnnotatedString(TemplateShareFormatter.format(template))
@@ -247,7 +262,8 @@ fun TemplateCard(
     onActivate: () -> Unit = {},
     onCopy: () -> Unit = {},
     onShare: () -> Unit = {},
-    onRotation: () -> Unit = {}
+    onRotation: () -> Unit = {},
+    onQr: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -304,6 +320,15 @@ fun TemplateCard(
                 }
             }
 
+            // 模板二维码（v2.3）
+            IconButton(onClick = onQr) {
+                Icon(
+                    imageVector = Icons.Default.QrCodeScanner,
+                    contentDescription = "生成模板二维码",
+                    tint = AppColors.TextSecondary
+                )
+            }
+
             // 循环计划：配置生效星期
             IconButton(onClick = onRotation) {
                 Icon(
@@ -343,6 +368,65 @@ fun TemplateCard(
     }
 }
 
+
+/** 模板二维码对话框（v2.3）：显示二维码 + 分享内容文本。 */
+@Composable
+private fun QrCodeDialog(
+    content: String,
+    templateName: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val pixels = remember(content) { com.checkin.app.data.qr.QrCodeGenerator.generatePixels(content) }
+    val valid = com.checkin.app.domain.qr.QrContent.isValidForQr(content) && pixels != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("📱 模板二维码：" + templateName) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (valid) {
+                    val bitmap = android.graphics.Bitmap.createBitmap(
+                        com.checkin.app.data.qr.QrCodeGenerator.DEFAULT_SIZE,
+                        com.checkin.app.data.qr.QrCodeGenerator.DEFAULT_SIZE,
+                        android.graphics.Bitmap.Config.ARGB_8888
+                    )
+                    bitmap.setPixels(pixels!!, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = "模板二维码",
+                        modifier = Modifier.size(200.dp)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "扫码或长按复制内容，导入方可用“导入模板”恢复",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextSecondary
+                    )
+                } else {
+                    Text(
+                        text = "模板内容过长，无法生成二维码（请用复制/分享功能）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.Error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(content))
+                    Toast.makeText(context, "模板内容已复制", Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                }
+            ) { Text("复制内容") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        }
+    )
+}
 /** 循环计划配置对话框：选择模板生效星期（不选 = 每天生效）。 */
 @Composable
 private fun RotationDialog(
