@@ -8,6 +8,7 @@ import com.checkin.app.data.model.TaskCategory
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.checkin.CheckInLogic
+import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val templateRepository: TemplateRepository,
     private val recordRepository: RecordRepository,
+    private val dataGenerationSignal: DataGenerationSignal,
     private val clock: Clock
 ) : ViewModel() {
 
@@ -62,16 +64,22 @@ class HomeViewModel @Inject constructor(
         _greeting.value = generateGreeting(today, LocalTime.now(clock))
 
         viewModelScope.launch {
-            templateRepository.getCurrentTemplate()
-                .flatMapLatest { template ->
-                    if (template == null) {
-                        flowOf(emptyList<DailyTask>() to emptyList<CheckInRecord>())
-                    } else {
-                        combine(
-                            templateRepository.getTasksByTemplateAndDay(template.id, dayOfWeek),
-                            recordRepository.getRecordsByDate(dateString)
-                        ) { tasks, records -> tasks to records }
-                    }
+            // Re-subscribe the whole Room flow chain on every data-generation
+            // bump (incl. the initial emission), forcing a fresh read after
+            // backup imports instead of relying on flow invalidation alone.
+            dataGenerationSignal.version
+                .flatMapLatest {
+                    templateRepository.getCurrentTemplate()
+                        .flatMapLatest { template ->
+                            if (template == null) {
+                                flowOf(emptyList<DailyTask>() to emptyList<CheckInRecord>())
+                            } else {
+                                combine(
+                                    templateRepository.getTasksByTemplateAndDay(template.id, dayOfWeek),
+                                    recordRepository.getRecordsByDate(dateString)
+                                ) { tasks, records -> tasks to records }
+                            }
+                        }
                 }
                 .collect { (tasks, records) ->
                     _todayTasks.value = tasks

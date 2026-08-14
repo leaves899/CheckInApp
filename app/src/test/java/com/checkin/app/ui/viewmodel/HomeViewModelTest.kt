@@ -2,13 +2,16 @@ package com.checkin.app.ui.viewmodel
 
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
+import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.data.model.TaskCategory
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.signal.DataGenerationSignal
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -34,6 +37,7 @@ class HomeViewModelTest {
     private lateinit var viewModel: HomeViewModel
     private lateinit var templateRepository: TemplateRepository
     private lateinit var recordRepository: RecordRepository
+    private lateinit var dataGenerationSignal: DataGenerationSignal
 
     private val testDispatcher = StandardTestDispatcher()
     private val zone = ZoneId.of("UTC")
@@ -47,9 +51,10 @@ class HomeViewModelTest {
         Dispatchers.setMain(testDispatcher)
         templateRepository = mockk(relaxed = true)
         recordRepository = mockk(relaxed = true)
+        dataGenerationSignal = DataGenerationSignal()
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
         every { templateRepository.getCurrentTemplate() } returns flowOf(null)
-        viewModel = HomeViewModel(templateRepository, recordRepository, clock)
+        viewModel = HomeViewModel(templateRepository, recordRepository, dataGenerationSignal, clock)
     }
 
     @After
@@ -205,5 +210,56 @@ class HomeViewModelTest {
                 it.id == 9L && !it.isCompleted
             })
         }
+    }
+
+    @Test
+    fun dataGenerationBump_reloadsTodayDataFromRepository() = runTest {
+        val template = PlanTemplate(
+            id = 1L, name = "T", description = "", markdownContent = "# T",
+            createdAt = 1L, isActive = true
+        )
+        val taskA = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val taskB = taskA.copy(id = 2L, taskName = "导入后任务")
+
+        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
+        advanceUntilIdle()
+        assertEquals(listOf("深蹲"), viewModel.todayTasks.value.map { it.taskName })
+
+        // Simulate an import that replaced the backing data: the repository now
+        // returns different rows, but the already-running flow collection still
+        // holds the old snapshot until the signal forces a re-read.
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskB))
+        assertEquals(listOf("深蹲"), viewModel.todayTasks.value.map { it.taskName })
+
+        dataGenerationSignal.notifyDataChanged()
+        advanceUntilIdle()
+
+        assertEquals(listOf("导入后任务"), viewModel.todayTasks.value.map { it.taskName })
+    }
+
+    @Test
+    fun dataGenerationBump_reSubscribesRepositoryFlows() = runTest {
+        val template = PlanTemplate(
+            id = 1L, name = "T", description = "", markdownContent = "# T",
+            createdAt = 1L, isActive = true
+        )
+        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(emptyList())
+        advanceUntilIdle()
+
+        dataGenerationSignal.notifyDataChanged()
+        advanceUntilIdle()
+        dataGenerationSignal.notifyDataChanged()
+        advanceUntilIdle()
+
+        // One subscription for the initial emission plus one fresh subscription
+        // per bump.
+        verify(exactly = 3) { templateRepository.getCurrentTemplate() }
+        verify(exactly = 3) { templateRepository.getTasksByTemplateAndDay(1L, 1) }
     }
 }

@@ -1,0 +1,128 @@
+package com.checkin.app.ui.viewmodel
+
+import com.checkin.app.data.model.CheckInRecord
+import com.checkin.app.data.model.DailyTask
+import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.repository.RecordRepository
+import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.signal.DataGenerationSignal
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * Statistics screen is read-once from repositories; it must reload when the
+ * app-wide data-generation signal bumps (e.g. after a backup import).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class StatisticsViewModelTest {
+
+    private lateinit var viewModel: StatisticsViewModel
+    private lateinit var templateRepository: TemplateRepository
+    private lateinit var recordRepository: RecordRepository
+    private lateinit var dataGenerationSignal: DataGenerationSignal
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        templateRepository = mockk(relaxed = true)
+        recordRepository = mockk(relaxed = true)
+        dataGenerationSignal = DataGenerationSignal()
+        viewModel = StatisticsViewModel(recordRepository, templateRepository, dataGenerationSignal)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun template(id: Long = 1L, name: String = "T") = PlanTemplate(
+        id = id, name = name, description = "", markdownContent = "# $name",
+        createdAt = 1L, isActive = true
+    )
+
+    private fun mondayTask(id: Long = 1L, taskName: String = "深蹲") = DailyTask(
+        id = id, templateId = 1L, dayOfWeek = 1, taskName = taskName,
+        taskType = "CHECKBOX", unit = null, targetValue = null,
+        sortOrder = 0, description = null
+    )
+
+    @Test
+    fun loadsStatisticsOnInit() = runTest {
+        coEvery { templateRepository.getCurrentTemplateOnce() } returns template()
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { templateRepository.getCurrentTemplateOnce() }
+        assertEquals(0f, viewModel.weeklyCompletionRate.value, 0.001f)
+    }
+
+    @Test
+    fun noActiveTemplate_clearsStatistics() = runTest {
+        coEvery { templateRepository.getCurrentTemplateOnce() } returns null
+
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.streakDays.value)
+        assertEquals(0, viewModel.getDailyCompletionData().size)
+    }
+
+    @Test
+    fun dataGenerationBump_reloadsStatistics() = runTest {
+        coEvery { templateRepository.getCurrentTemplateOnce() } returns template()
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+        advanceUntilIdle()
+        coVerify(exactly = 1) { templateRepository.getCurrentTemplateOnce() }
+
+        dataGenerationSignal.notifyDataChanged()
+        advanceUntilIdle()
+        dataGenerationSignal.notifyDataChanged()
+        advanceUntilIdle()
+
+        coVerify(exactly = 3) { templateRepository.getCurrentTemplateOnce() }
+    }
+
+    @Test
+    fun bumpAfterImport_reflectsNewRepositoryState() = runTest {
+        val today = LocalDate.now()
+        // This week's Monday: the day the CHECKBOX task runs.
+        val monday = today.minusDays(today.dayOfWeek.value - 1L)
+        coEvery { templateRepository.getCurrentTemplateOnce() } returns template()
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns listOf(mondayTask())
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+        advanceUntilIdle()
+        assertEquals(0f, viewModel.weeklyCompletionRate.value, 0.001f)
+
+        // Import brought a completed record for the Monday task.
+        val record = CheckInRecord(
+            id = 9L, taskId = 1L, date = monday.toString(), value = null,
+            note = null, completedAt = 1L, isCompleted = true
+        )
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(listOf(record))
+        dataGenerationSignal.notifyDataChanged()
+        advanceUntilIdle()
+
+        assertEquals(1f, viewModel.weeklyCompletionRate.value, 0.001f)
+        assertEquals(1, viewModel.getDailyCompletionData().size)
+        assertEquals(1, viewModel.streakDays.value)
+    }
+}

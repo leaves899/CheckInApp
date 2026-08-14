@@ -11,6 +11,7 @@ import com.checkin.app.data.backup.BackupService
 import com.checkin.app.data.database.dao.ReminderSettingDao
 import com.checkin.app.data.model.ReminderSetting
 import com.checkin.app.domain.reminder.ReminderScheduler
+import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.viewmodel.DARK_MODE_KEY
 import com.checkin.app.viewmodel.settingsDataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,6 +31,7 @@ class SettingsViewModel @Inject constructor(
     private val reminderSettingDao: ReminderSettingDao,
     private val reminderScheduler: ReminderScheduler,
     private val backupService: BackupService,
+    private val dataGenerationSignal: DataGenerationSignal,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -173,6 +175,8 @@ class SettingsViewModel @Inject constructor(
                 // Validates fully before replace; writes recovery snapshot first.
                 val result = withContext(Dispatchers.IO) { backupService.importJson(json) }
                 refreshAfterImport()
+                // Force Home/Statistics to re-read after the data replacement.
+                dataGenerationSignal.notifyDataChanged()
                 val recoveryHint = result.recoveryFilePath?.let {
                     "（已自动保存恢复快照）"
                 }.orEmpty()

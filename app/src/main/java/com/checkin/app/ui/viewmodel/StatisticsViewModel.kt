@@ -6,6 +6,7 @@ import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,8 @@ import javax.inject.Inject
 @HiltViewModel
 class StatisticsViewModel @Inject constructor(
     private val recordRepository: RecordRepository,
-    private val templateRepository: TemplateRepository
+    private val templateRepository: TemplateRepository,
+    private val dataGenerationSignal: DataGenerationSignal
 ) : ViewModel() {
 
     private val _weeklyRecords = MutableStateFlow<List<CheckInRecord>>(emptyList())
@@ -48,7 +50,13 @@ class StatisticsViewModel @Inject constructor(
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     init {
-        loadStatistics()
+        // Reload on every data-generation bump (incl. the initial emission),
+        // so backup imports refresh statistics without re-entering the screen.
+        viewModelScope.launch {
+            dataGenerationSignal.version.collect {
+                loadStatistics()
+            }
+        }
     }
 
     fun refresh() {
