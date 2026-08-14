@@ -104,6 +104,21 @@ class StatisticsViewModelTest {
 
 
 
+
+    @Test
+    fun comparison_fillsWeeklyAndMonthly() = runTest {
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns emptyList()
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+
+        advanceUntilIdle()
+
+        // 有模板但无任务/记录 → 对比存在且为 0
+        assertTrue(viewModel.weeklyComparison.value != null)
+        assertTrue(viewModel.monthlyComparison.value != null)
+        assertEquals(0f, viewModel.weeklyComparison.value!!.currentRate, 0.001f)
+    }
+
     @Test
     fun heatmap_fillsRecentDaysCompletion() = runTest {
         val today = LocalDate.now()

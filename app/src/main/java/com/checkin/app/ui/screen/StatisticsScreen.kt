@@ -35,6 +35,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.ui.component.AchievementSection
 import com.checkin.app.ui.component.CalendarHeatmap
 import com.checkin.app.ui.component.GoalSection
+import com.checkin.app.ui.component.PeriodComparisonCard
 import com.checkin.app.ui.component.VicoCompletionRateLineChart
 import com.checkin.app.ui.component.VicoProjectProgressBarChart
 import com.checkin.app.ui.theme.AppColors
@@ -61,6 +62,8 @@ fun StatisticsScreen(
     val dailyCompletionRates by viewModel.dailyCompletionRates.collectAsState()
     val projectProgressData by viewModel.projectProgressData.collectAsState()
     val heatmapDays by viewModel.heatmapDays.collectAsState()
+    val weeklyComparison by viewModel.weeklyComparison.collectAsState()
+    val monthlyComparison by viewModel.monthlyComparison.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -111,6 +114,21 @@ fun StatisticsScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 周期对比（v1.3）：跟随周/月标签
+        if (selectedTab == 0) {
+            PeriodComparisonCard(
+                title = "本周 vs 上周",
+                comparison = weeklyComparison
+            )
+        } else {
+            PeriodComparisonCard(
+                title = "本月 vs 上月",
+                comparison = monthlyComparison
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

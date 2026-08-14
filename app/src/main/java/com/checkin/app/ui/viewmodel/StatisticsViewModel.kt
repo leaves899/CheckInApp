@@ -9,6 +9,8 @@ import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.HeatmapDataMapper
 import com.checkin.app.domain.stats.HeatmapDay
+import com.checkin.app.domain.stats.PeriodComparison
+import com.checkin.app.domain.stats.PeriodComparisonCalculator
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,14 @@ class StatisticsViewModel @Inject constructor(
     /** 日历热力图：最近 12 周每日完成率。 */
     private val _heatmapDays = MutableStateFlow<List<HeatmapDay>>(emptyList())
     val heatmapDays: StateFlow<List<HeatmapDay>> = _heatmapDays.asStateFlow()
+
+    /** 本周 vs 上周对比。 */
+    private val _weeklyComparison = MutableStateFlow<PeriodComparison?>(null)
+    val weeklyComparison: StateFlow<PeriodComparison?> = _weeklyComparison.asStateFlow()
+
+    /** 本月 vs 上月对比。 */
+    private val _monthlyComparison = MutableStateFlow<PeriodComparison?>(null)
+    val monthlyComparison: StateFlow<PeriodComparison?> = _monthlyComparison.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -124,6 +134,12 @@ class StatisticsViewModel @Inject constructor(
                 tasksByDay = tasksByDay,
                 records = historyRecords
             )
+            _weeklyComparison.value = PeriodComparisonCalculator.compareWeeks(
+                today, tasksByDay, historyRecords
+            )
+            _monthlyComparison.value = PeriodComparisonCalculator.compareMonths(
+                today, tasksByDay, historyRecords
+            )
         }
     }
 
@@ -159,6 +175,8 @@ class StatisticsViewModel @Inject constructor(
         _dailyCompletionRates.value = emptyList()
         _projectProgressData.value = emptyList()
         _heatmapDays.value = emptyList()
+        _weeklyComparison.value = null
+        _monthlyComparison.value = null
     }
 
     private fun LocalDate.dayLabel(): String = when (dayOfWeek.value) {

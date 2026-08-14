@@ -109,6 +109,16 @@
 - 单测 +6：HeatmapDataMapper 5（完成率/范围/按周分组/颜色分级/空数据）+ StatisticsViewModel 1
 - 测试基线：**22 套件 191 用例** × debug/release
 
+
+### R18 周期对比
+- `PeriodComparisonCalculator`（纯逻辑）：本周/本月 vs 上周/上月对比——
+  完成率与完成次数、delta（提升/回落）、通用区间对比（复用 StatsCalculator 区间汇总）
+- `StatisticsViewModel`：新增 weeklyComparison / monthlyComparison（数据变更信号重载）
+- UI：统计页新增“📈 本周 vs 上周 / 本月 vs 上月”对比卡片（跟随周/月标签切换，
+  提升绿色 +x%、回落红色 -x%、完成次数对比）
+- 单测 +5：PeriodComparisonCalculator 4（周对比/回落/月对比/空数据）+ StatisticsViewModel 1
+- 测试基线：**23 套件 196 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
