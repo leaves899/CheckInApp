@@ -173,6 +173,44 @@ class TemplateViewModelTest {
         coVerify { templateRepository.deactivateTemplate(1L) }
     }
 
+
+    @Test
+    fun importTemplateFromText_createsInactiveTemplateWithTasks() = runTest {
+        val markdown = """
+            # 导入计划
+
+            | 星期 | 训练内容 | 完成 |
+            |------|----------|------|
+            | 周一 | 深蹲 | □ |
+        """.trimIndent()
+        coEvery { templateRepository.insertTemplate(any()) } returns 42L
+        coEvery { templateRepository.insertAllTasks(any()) } returns Unit
+
+        val ok = viewModel.importTemplateFromText(markdown)
+        advanceUntilIdle()
+
+        assertTrue(ok)
+        coVerify {
+            templateRepository.insertTemplate(match {
+                it.name == "导入计划" && !it.isActive
+            })
+        }
+        coVerify {
+            templateRepository.insertAllTasks(match { tasks ->
+                tasks.isNotEmpty() && tasks.all { it.templateId == 42L }
+            })
+        }
+    }
+
+    @Test
+    fun importTemplateFromText_rejectsUnrecognizableContent() = runTest {
+        val ok = viewModel.importTemplateFromText("随便一段文字")
+
+        assertTrue(!ok)
+        assertEquals("无法识别模板内容（缺少任务表格）", viewModel.error.value)
+        coVerify(exactly = 0) { templateRepository.insertTemplate(any()) }
+    }
+
     @Test
     fun saveFromEditor_createsAndActivates() = runTest {
         viewModel.initNewTemplate()

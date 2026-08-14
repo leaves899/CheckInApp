@@ -2,6 +2,8 @@ package com.checkin.app.ui.screen
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
@@ -70,6 +73,29 @@ fun TemplateScreen(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
 
+    // 模板导入：从外部文件读取 Markdown 创建模板
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.use { input ->
+                    input.readBytes().toString(Charsets.UTF_8)
+                }
+                if (text != null) {
+                    val ok = viewModel.importTemplateFromText(text)
+                    Toast.makeText(
+                        context,
+                        if (ok) "模板导入成功" else "导入失败：无法识别内容",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "读取文件失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,6 +121,15 @@ fun TemplateScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+
+            // 导入模板按钮（从文件导入 Markdown）
+            IconButton(onClick = { importLauncher.launch("*/*") }) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = "导入模板",
+                    tint = AppColors.RingSecondary
+                )
+            }
 
             // 新建按钮
             IconButton(onClick = onCreateNew) {

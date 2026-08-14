@@ -8,6 +8,7 @@ import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.parser.MarkdownParser
 import com.checkin.app.domain.template.TemplateEditorValidator
+import com.checkin.app.domain.template.TemplateImportParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -342,11 +343,48 @@ class TemplateViewModel @Inject constructor(
                 _isDirty.value = false
                 _saveSuccess.value = true
             } catch (e: Exception) {
-                _error.value = "保存失败: ${e.message}"
+                _error.value = "保存失败: " + e.message
             } finally {
                 _isLoading.value = false
             }
         }
+    }
+
+    /**
+     * 从外部 Markdown 文本导入模板（不自动激活，用户可自行启用）。
+     * @return true 表示解析成功并开始导入；内容无法识别时返回 false。
+     */
+    fun importTemplateFromText(text: String): Boolean {
+        val parsed = TemplateImportParser.parse(text, markdownParser)
+        if (parsed == null) {
+            _error.value = "无法识别模板内容（缺少任务表格）"
+            return false
+        }
+        viewModelScope.launch {
+            try {
+                _isLoading.value = true
+                _error.value = null
+                val template = PlanTemplate(
+                    name = parsed.name,
+                    description = parsed.description,
+                    markdownContent = parsed.markdown,
+                    createdAt = System.currentTimeMillis(),
+                    isActive = false
+                )
+                val templateId = templateRepository.insertTemplate(template)
+                val tasks = markdownParser.parse(parsed.markdown)
+                    .values
+                    .flatten()
+                    .map { task -> task.copy(templateId = templateId) }
+                templateRepository.insertAllTasks(tasks)
+                _saveSuccess.value = true
+            } catch (e: Exception) {
+                _error.value = "导入失败: " + e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+        return true
     }
 
     fun resetSaveSuccess() {

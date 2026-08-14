@@ -167,6 +167,16 @@
 - 单测 +7：LanguageRepository（mapLanguageCode 映射/默认/非法回退 + updateData 写入验证）
 - 测试基线：**27 套件 216 用例** × debug/release
 
+
+### R24 模板市场（模板导入）
+- `TemplateImportParser`（纯逻辑）：外部 Markdown → 模板（提取标题/描述、解析任务计数，
+  无可识别任务拒绝导入）
+- `TemplateViewModel.importTemplateFromText`：解析 → 插入模板（**不自动激活**，多模板并行下
+  用户自行启用）→ 写入任务
+- UI：模板页标题栏新增“导入模板”按钮（GetContent 文件选择 → 读文本 → 导入 → Toast 反馈）
+- 单测 +6：TemplateImportParser 4（标题/默认名/空白/无任务）+ TemplateViewModel 2（导入成功/拒绝）
+- 测试基线：**28 套件 222 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
