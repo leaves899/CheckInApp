@@ -7,6 +7,7 @@ import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.TaskCategory
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
+import com.checkin.app.domain.batch.BatchCheckInPlanner
 import com.checkin.app.domain.checkin.CheckInLogic
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.StatsCalculator
@@ -56,6 +57,13 @@ class HomeViewModel @Inject constructor(
     /** 补卡：所选日期的已有打卡记录（按 taskId）。 */
     private val _makeUpRecords = MutableStateFlow<Map<Long, CheckInRecord>>(emptyMap())
     val makeUpRecords: StateFlow<Map<Long, CheckInRecord>> = _makeUpRecords.asStateFlow()
+
+    /** 最近一次批量补打的任务数（0 = 无操作），供补卡对话框展示结果。 */
+    private val _lastBatchCount = MutableStateFlow(0)
+    val lastBatchCount: StateFlow<Int> = _lastBatchCount.asStateFlow()
+
+    /** 补卡对话框最后加载的日期，批量补打完成后用于刷新展示。 */
+    private var lastLoadedMakeUpDate: LocalDate? = null
 
     init {
         loadTodayData()
@@ -163,14 +171,88 @@ class HomeViewModel @Inject constructor(
 
     /** 加载指定日期的任务与已有记录（补卡对话框使用）。 */
     fun loadMakeUpDay(date: LocalDate) {
+        lastLoadedMakeUpDate = date
         viewModelScope.launch {
-            val template = templateRepository.getCurrentTemplate().first()
-            val tasks = template?.let {
-                templateRepository.getTasksByTemplateAndDay(it.id, date.dayOfWeek.value).first()
-            } ?: emptyList()
-            val records = recordRepository.getRecordsByDate(date.toString()).first()
-            _makeUpTasks.value = tasks
-            _makeUpRecords.value = records.associateBy { it.taskId }
+            loadMakeUpDayInternal(date)
+        }
+    }
+
+    private suspend fun loadMakeUpDayInternal(date: LocalDate) {
+        val template = templateRepository.getCurrentTemplate().first()
+        val tasks = template?.let {
+            templateRepository.getTasksByTemplateAndDay(it.id, date.dayOfWeek.value).first()
+        } ?: emptyList()
+        val records = recordRepository.getRecordsByDate(date.toString()).first()
+        _makeUpTasks.value = tasks
+        _makeUpRecords.value = records.associateBy { it.taskId }
+    }
+
+    /**
+     * 一键完成今日全部未完成任务（CHECKBOX 勾选、NUMBER/TIMER 填目标值）。
+     * 不覆盖已有完成记录；完成后乐观更新今日状态。
+     */
+    fun completeAllToday() {
+        viewModelScope.launch {
+            val existingByTask = _todayRecords.value
+            val plans = BatchCheckInPlanner.planCompletion(
+                tasks = _todayTasks.value,
+                existingRecords = existingByTask,
+                date = todayString(),
+                nowMillis = clock.millis()
+            )
+            for (record in plans) {
+                if (existingByTask.containsKey(record.taskId)) {
+                    recordRepository.updateRecord(record)
+                } else {
+                    recordRepository.insertRecord(record)
+                }
+            }
+            if (plans.isNotEmpty()) {
+                val updated = existingByTask.toMutableMap()
+                plans.forEach { updated[it.taskId] = it }
+                _todayRecords.value = updated
+                updateCompletionRate()
+            }
+        }
+    }
+
+    /**
+     * 连续补打：把最近 [days] 天（含今天）未完成的任务一键补全。
+     * 与 [completeAllToday] 共用 [BatchCheckInPlanner] 规划；完成后刷新补卡对话框并记录补打数量。
+     */
+    fun batchMakeUpForRange(days: Int) {
+        viewModelScope.launch {
+            val template = templateRepository.getCurrentTemplate().first() ?: return@launch
+            val today = todayDate()
+            var total = 0
+            for (offset in 0 until days) {
+                val date = today.minusDays(offset.toLong())
+                val tasks = templateRepository
+                    .getTasksByTemplateAndDay(template.id, date.dayOfWeek.value)
+                    .first()
+                if (tasks.isEmpty()) continue
+                val existingByTask = recordRepository
+                    .getRecordsByDate(date.toString())
+                    .first()
+                    .associateBy { it.taskId }
+                val plans = BatchCheckInPlanner.planCompletion(
+                    tasks = tasks,
+                    existingRecords = existingByTask,
+                    date = date.toString(),
+                    nowMillis = clock.millis()
+                )
+                for (record in plans) {
+                    if (existingByTask.containsKey(record.taskId)) {
+                        recordRepository.updateRecord(record)
+                    } else {
+                        recordRepository.insertRecord(record)
+                    }
+                }
+                total += plans.size
+            }
+            _lastBatchCount.value = total
+            // 刷新补卡对话框当前日期，立即反映批量补打结果
+            lastLoadedMakeUpDate?.let { loadMakeUpDayInternal(it) }
         }
     }
 

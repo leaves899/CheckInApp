@@ -31,6 +31,20 @@
   统计（完成语义/进度钳制）、CSV（明细/完成率）、校验器（TIMER 目标）、备份（TIMER 往返/非法类型拒绝）
 - 测试基线：14 套件 129 用例 × debug/release
 
+
+### R11 批量打卡（一键全勾 / 连续补打）
+- 新增 `domain/batch/BatchCheckInPlanner`（纯逻辑）：为一组任务生成“补全”记录——
+  CHECKBOX 直接勾选；NUMBER/TIMER 填入目标值（值 ≥ 目标即完成）；
+  已有完成记录跳过（不覆盖用户打卡）；数字任务无目标时无法自动完成，跳过
+- `HomeViewModel.completeAllToday()`：一键完成今日全部未完成任务，乐观更新今日状态与完成率
+- `HomeViewModel.batchMakeUpForRange(days)`：连续补打最近 N 天（含今天）未完成任务，
+  完成后刷新补卡对话框并记录补打数量（`lastBatchCount`）
+- UI：Home 顶部“✅ 全部完成”按钮（仅今日有任务且未全完成时显示）；
+  补卡对话框新增“补打最近3天 / 补打最近7天”与结果提示
+- 单测 +12：BatchCheckInPlanner 8 用例（新套件）+ HomeViewModel 4 用例
+  （插入/跳过已完成/更新已有未完成/跨天补打）
+- 测试基线：**15 套件 141 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

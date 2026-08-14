@@ -404,6 +404,132 @@ class HomeViewModelTest {
         }
     }
 
+
+    @Test
+    fun completeAllToday_insertsRecordsForAllUnfinishedTasks() = runTest {
+        val tasks = listOf(
+            DailyTask(
+                id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "深蹲",
+                taskType = "CHECKBOX", unit = null, targetValue = null,
+                sortOrder = 0, description = null
+            ),
+            DailyTask(
+                id = 2L, templateId = 1L, dayOfWeek = 1, taskName = "俯卧撑",
+                taskType = "NUMBER", unit = "个", targetValue = 20,
+                sortOrder = 1, description = null
+            )
+        )
+        // 先让 init 的 flow 收集链跑完，避免后续 mock 空数据覆盖状态
+        advanceUntilIdle()
+        viewModel.seedTodayState(tasks, emptyMap())
+        coEvery { recordRepository.insertRecord(any()) } returns 1L
+
+        viewModel.completeAllToday()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { recordRepository.insertRecord(any()) }
+        coVerify {
+            recordRepository.insertRecord(match {
+                it.taskId == 1L && it.isCompleted && it.date == today
+            })
+        }
+        coVerify {
+            recordRepository.insertRecord(match {
+                it.taskId == 2L && it.value == 20 && it.isCompleted
+            })
+        }
+        // 乐观更新完成率
+        assertEquals(1f, viewModel.completionRate.value, 0.001f)
+    }
+
+    @Test
+    fun completeAllToday_skipsAlreadyCompletedTasks() = runTest {
+        val task = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val completed = CheckInRecord(
+            id = 5L, taskId = 1L, date = today, value = null,
+            note = null, completedAt = 1L, isCompleted = true
+        )
+        advanceUntilIdle()
+        viewModel.seedTodayState(listOf(task), mapOf(1L to completed))
+
+        viewModel.completeAllToday()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { recordRepository.insertRecord(any()) }
+        coVerify(exactly = 0) { recordRepository.updateRecord(any()) }
+        assertEquals(1f, viewModel.completionRate.value, 0.001f)
+    }
+
+    @Test
+    fun completeAllToday_updatesExistingIncompleteNumericRecord() = runTest {
+        val task = DailyTask(
+            id = 2L, templateId = 1L, dayOfWeek = 1, taskName = "俯卧撑",
+            taskType = "NUMBER", unit = "个", targetValue = 20,
+            sortOrder = 0, description = null
+        )
+        val existing = CheckInRecord(
+            id = 9L, taskId = 2L, date = today, value = 5,
+            note = null, completedAt = 0L, isCompleted = false
+        )
+        advanceUntilIdle()
+        viewModel.seedTodayState(listOf(task), mapOf(2L to existing))
+
+        viewModel.completeAllToday()
+        advanceUntilIdle()
+
+        coVerify {
+            recordRepository.updateRecord(match {
+                it.id == 9L && it.value == 20 && it.isCompleted
+            })
+        }
+        coVerify(exactly = 0) { recordRepository.insertRecord(any()) }
+    }
+
+    @Test
+    fun batchMakeUpForRange_completesTasksAcrossDays() = runTest {
+        val template = PlanTemplate(
+            id = 1L, name = "T", description = "", markdownContent = "# T",
+            createdAt = 1L, isActive = true
+        )
+        val mondayTask = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "周一深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val saturdayTask = DailyTask(
+            id = 2L, templateId = 1L, dayOfWeek = 6, taskName = "周六跑步",
+            taskType = "NUMBER", unit = "km", targetValue = 5,
+            sortOrder = 0, description = null
+        )
+        every { templateRepository.getCurrentTemplate() } returns flowOf(template)
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(mondayTask))
+        // 周日（6/2，dayOfWeek=7）无任务 → 跳过
+        every { templateRepository.getTasksByTemplateAndDay(1L, 7) } returns flowOf(emptyList())
+        every { templateRepository.getTasksByTemplateAndDay(1L, 6) } returns flowOf(listOf(saturdayTask))
+        every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
+        coEvery { recordRepository.insertRecord(any()) } returns 1L
+
+        viewModel.batchMakeUpForRange(3) // 6/3 周一、6/2 周日、6/1 周六
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { recordRepository.insertRecord(any()) }
+        coVerify {
+            recordRepository.insertRecord(match {
+                it.taskId == 1L && it.date == "2024-06-03" && it.isCompleted
+            })
+        }
+        coVerify {
+            recordRepository.insertRecord(match {
+                it.taskId == 2L && it.date == "2024-06-01" && it.value == 5 && it.isCompleted
+            })
+        }
+        assertEquals(2, viewModel.lastBatchCount.value)
+    }
+
     @Test
     fun updateRecordPhoto_updatesExistingRecord() = runTest {
         val existing = CheckInRecord(

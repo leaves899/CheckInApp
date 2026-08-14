@@ -75,13 +75,18 @@ fun HomeScreen(
             greeting = greeting
         )
 
-        // 补卡入口
+        // 批量操作入口：一键全勾 + 补卡
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
         ) {
+            if (todayTasks.isNotEmpty() && completionRate < 1f) {
+                TextButton(onClick = { viewModel.completeAllToday() }) {
+                    Text("✅ 全部完成", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             TextButton(onClick = {
                 makeUpDate = LocalDate.now().minusDays(1)
                 showMakeUpDialog = true

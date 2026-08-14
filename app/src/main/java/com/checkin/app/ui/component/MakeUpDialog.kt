@@ -49,6 +49,7 @@ fun MakeUpDialog(
 ) {
     val makeUpTasks by viewModel.makeUpTasks.collectAsState()
     val makeUpRecords by viewModel.makeUpRecords.collectAsState()
+    val lastBatchCount by viewModel.lastBatchCount.collectAsState()
     val today = LocalDate.now()
     val dateOptions = (0..6).map { today.minusDays(it.toLong()) } // 今天 .. 前 6 天
 
@@ -79,6 +80,28 @@ fun MakeUpDialog(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
+
+                // 连续补打：最近 3 / 7 天未完成任务一键补全
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { viewModel.batchMakeUpForRange(3) }) {
+                        Text("补打最近3天", fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { viewModel.batchMakeUpForRange(7) }) {
+                        Text("补打最近7天", fontSize = 12.sp)
+                    }
+                }
+                if (lastBatchCount > 0) {
+                    Text(
+                        text = "✅ 已补打 $lastBatchCount 项任务",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.RingPrimary
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (makeUpTasks.isEmpty()) {
                     Text(
