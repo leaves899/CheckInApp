@@ -367,6 +367,14 @@
 - 单测 +5：DataCsvExporter（表头/转义/指标/目标/escape）
 - 测试基线：**52 套件 331 用例** × debug/release
 
+
+### R45 模板导出 .md 文件（替代多设备迁移决策项）
+- `TemplateFileNaming`（纯逻辑）：模板名 → 安全 .md 文件名（非法字符替换、50 字截断、空名回退）
+- UI：模板卡片新增“导出 .md”按钮（SAF CreateDocument text/markdown → 写分享文本文件，
+  与 R24 导入 / R43 二维码形成生态闭环，亦为迁移就绪）
+- 单测 +5：TemplateFileNaming（保留/替换/截断/空回退/扩展名）
+- 测试基线：**53 套件 336 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

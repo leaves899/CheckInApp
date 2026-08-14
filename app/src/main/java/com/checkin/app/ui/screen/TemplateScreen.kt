@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -88,6 +89,25 @@ fun TemplateScreen(
     val context = LocalContext.current
     var rotationTemplate by remember { mutableStateOf<PlanTemplate?>(null) }
     var qrTemplate by remember { mutableStateOf<PlanTemplate?>(null) }
+    var exportTemplate by remember { mutableStateOf<PlanTemplate?>(null) }
+
+    // 导出模板为 .md 文件（v2.3）
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        if (uri != null && exportTemplate != null) {
+            try {
+                val text = TemplateShareFormatter.format(exportTemplate!!)
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    output.write(text.toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(context, "模板已导出", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "导出失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+        exportTemplate = null
+    }
 
     // 循环计划配置对话框
     rotationTemplate?.let { template ->
@@ -229,6 +249,12 @@ fun TemplateScreen(
                         onDelete = { viewModel.deleteTemplate(template) },
                         onRotation = { rotationTemplate = template },
                         onQr = { qrTemplate = template },
+                        onExport = {
+                            exportTemplate = template
+                            exportLauncher.launch(
+                                com.checkin.app.domain.template.TemplateFileNaming.fileName(template.name)
+                            )
+                        },
                         onCopy = {
                             clipboard.setText(
                                 AnnotatedString(TemplateShareFormatter.format(template))
@@ -263,7 +289,8 @@ fun TemplateCard(
     onCopy: () -> Unit = {},
     onShare: () -> Unit = {},
     onRotation: () -> Unit = {},
-    onQr: () -> Unit = {}
+    onQr: () -> Unit = {},
+    onExport: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -318,6 +345,15 @@ fun TemplateCard(
                         tint = AppColors.RingPrimary
                     )
                 }
+            }
+
+            // 导出 .md（v2.3）
+            IconButton(onClick = onExport) {
+                Icon(
+                    imageVector = Icons.Default.FileDownload,
+                    contentDescription = "导出模板为 Markdown",
+                    tint = AppColors.TextSecondary
+                )
             }
 
             // 模板二维码（v2.3）
