@@ -100,6 +100,15 @@
 - 单测 +11：AchievementCalculator 9（空数据/首次/次数/连续/断档/完美周/目标）+ AchievementViewModel 2
 - 测试基线：**21 套件 185 用例** × debug/release
 
+
+### R17 日历热力图
+- `HeatmapDataMapper`（纯逻辑）：每日完成率计算（复用 StatsCalculator）+ 按周分组为
+  GitHub 贡献图结构（列=周、行=星期、周一在顶部、空位 null 对齐）+ 完成率 5 档颜色分级
+- `StatisticsViewModel`：新增最近 12 周（84 天）热力图数据（复用历史记录查询）
+- UI：统计页新增“📅 打卡热力图（近12周）”卡片（CalendarHeatmap 组件，格子颜色随完成率渐变）
+- 单测 +6：HeatmapDataMapper 5（完成率/范围/按周分组/颜色分级/空数据）+ StatisticsViewModel 1
+- 测试基线：**22 套件 191 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

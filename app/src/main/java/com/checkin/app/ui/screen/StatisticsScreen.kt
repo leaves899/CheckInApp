@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.ui.component.AchievementSection
+import com.checkin.app.ui.component.CalendarHeatmap
 import com.checkin.app.ui.component.GoalSection
 import com.checkin.app.ui.component.VicoCompletionRateLineChart
 import com.checkin.app.ui.component.VicoProjectProgressBarChart
@@ -59,6 +60,7 @@ fun StatisticsScreen(
     val streakDays by viewModel.streakDays.collectAsState()
     val dailyCompletionRates by viewModel.dailyCompletionRates.collectAsState()
     val projectProgressData by viewModel.projectProgressData.collectAsState()
+    val heatmapDays by viewModel.heatmapDays.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -108,6 +110,35 @@ fun StatisticsScreen(
                     color = AppColors.RingPrimary,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 打卡热力图（v1.3）
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = AppColors.CardBackground
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "📅 打卡热力图（近12周）",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AppColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (heatmapDays.isEmpty()) {
+                    Text(
+                        text = "暂无打卡数据",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppColors.TextSecondary
+                    )
+                } else {
+                    CalendarHeatmap(days = heatmapDays)
+                }
             }
         }
 

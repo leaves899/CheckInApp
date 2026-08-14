@@ -7,6 +7,8 @@ import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.signal.DataGenerationSignal
+import com.checkin.app.domain.stats.HeatmapDataMapper
+import com.checkin.app.domain.stats.HeatmapDay
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,10 @@ class StatisticsViewModel @Inject constructor(
 
     private val _projectProgressData = MutableStateFlow<List<Pair<String, Int>>>(emptyList())
     val projectProgressData: StateFlow<List<Pair<String, Int>>> = _projectProgressData.asStateFlow()
+
+    /** 日历热力图：最近 12 周每日完成率。 */
+    private val _heatmapDays = MutableStateFlow<List<HeatmapDay>>(emptyList())
+    val heatmapDays: StateFlow<List<HeatmapDay>> = _heatmapDays.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -112,6 +118,12 @@ class StatisticsViewModel @Inject constructor(
                 records = historyRecords
             )
             _projectProgressData.value = calculateProjectProgress(tasks, monthlyRecords)
+            _heatmapDays.value = HeatmapDataMapper.buildDailyCells(
+                startDate = today.minusDays(83),
+                endDate = today,
+                tasksByDay = tasksByDay,
+                records = historyRecords
+            )
         }
     }
 
@@ -146,6 +158,7 @@ class StatisticsViewModel @Inject constructor(
         _streakDays.value = 0
         _dailyCompletionRates.value = emptyList()
         _projectProgressData.value = emptyList()
+        _heatmapDays.value = emptyList()
     }
 
     private fun LocalDate.dayLabel(): String = when (dayOfWeek.value) {

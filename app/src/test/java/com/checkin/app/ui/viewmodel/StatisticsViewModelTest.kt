@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
@@ -101,6 +102,29 @@ class StatisticsViewModelTest {
         coVerify(exactly = 3) { templateRepository.getActiveTemplatesOnce() }
     }
 
+
+
+    @Test
+    fun heatmap_fillsRecentDaysCompletion() = runTest {
+        val today = LocalDate.now()
+        // 今天对应星期的任务（周一=1 等）
+        val dow = today.dayOfWeek.value
+        val t = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = dow, taskName = "深蹲",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        coEvery { templateRepository.getActiveTemplatesOnce() } returns listOf(template())
+        coEvery { templateRepository.getTasksByTemplateOnce(1L) } returns listOf(t)
+        every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
+
+        advanceUntilIdle()
+
+        // 84 天热力图
+        assertEquals(84, viewModel.heatmapDays.value.size)
+        assertEquals(today, viewModel.heatmapDays.value.last().date)
+        assertTrue(viewModel.heatmapDays.value.any { it.isTrainingDay })
+    }
 
     @Test
     fun multiTemplate_statisticsCoverAllActiveTemplates() = runTest {
