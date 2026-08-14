@@ -5,6 +5,7 @@ import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.data.model.TaskCategory
 import com.checkin.app.data.prefs.CycleRepository
+import com.checkin.app.data.prefs.RotationRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.signal.DataGenerationSignal
@@ -39,6 +40,7 @@ class HomeViewModelTest {
     private lateinit var templateRepository: TemplateRepository
     private lateinit var recordRepository: RecordRepository
     private lateinit var cycleRepository: CycleRepository
+    private lateinit var rotationRepository: RotationRepository
     private lateinit var dataGenerationSignal: DataGenerationSignal
 
     private val testDispatcher = StandardTestDispatcher()
@@ -54,12 +56,14 @@ class HomeViewModelTest {
         templateRepository = mockk(relaxed = true)
         recordRepository = mockk(relaxed = true)
         cycleRepository = mockk(relaxed = true)
+        rotationRepository = mockk(relaxed = true)
         dataGenerationSignal = DataGenerationSignal()
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
         every { templateRepository.getActiveTemplates() } returns flowOf(emptyList())
         every { cycleRepository.config } returns flowOf("")
         every { cycleRepository.startDate } returns flowOf(null)
-        viewModel = HomeViewModel(templateRepository, recordRepository, dataGenerationSignal, cycleRepository, clock)
+        every { rotationRepository.config } returns flowOf("")
+        viewModel = HomeViewModel(templateRepository, recordRepository, dataGenerationSignal, cycleRepository, rotationRepository, clock)
     }
 
     @After
@@ -666,6 +670,60 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.cycleProgress.value == null)
+    }
+
+
+    @Test
+    fun rotationFiltersTemplatesByWeekday() = runTest {
+        val templateA = PlanTemplate(
+            id = 1L, name = "A", description = "", markdownContent = "# A",
+            createdAt = 1L, isActive = true
+        )
+        val templateB = PlanTemplate(
+            id = 2L, name = "B", description = "", markdownContent = "# B",
+            createdAt = 2L, isActive = true
+        )
+        val taskA = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "A任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        val taskB = DailyTask(
+            id = 2L, templateId = 2L, dayOfWeek = 1, taskName = "B任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        // A 仅在周一生效；B 不限制（null 未配置 → 每天）
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(templateA, templateB))
+        every { rotationRepository.config } returns flowOf("1:1")
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
+        every { templateRepository.getTasksByTemplateAndDay(2L, 1) } returns flowOf(listOf(taskB))
+
+        advanceUntilIdle()
+
+        // 周一：A + B
+        assertEquals(setOf("A任务", "B任务"), viewModel.todayTasks.value.map { it.taskName }.toSet())
+    }
+
+    @Test
+    fun rotationExcludesTemplateNotActiveToday() = runTest {
+        val templateA = PlanTemplate(
+            id = 1L, name = "A", description = "", markdownContent = "# A",
+            createdAt = 1L, isActive = true
+        )
+        val taskA = DailyTask(
+            id = 1L, templateId = 1L, dayOfWeek = 1, taskName = "A任务",
+            taskType = "CHECKBOX", unit = null, targetValue = null,
+            sortOrder = 0, description = null
+        )
+        // A 仅在周二生效；今天是周一（2024-06-03）
+        every { templateRepository.getActiveTemplates() } returns flowOf(listOf(templateA))
+        every { rotationRepository.config } returns flowOf("1:2")
+        every { templateRepository.getTasksByTemplateAndDay(1L, 1) } returns flowOf(listOf(taskA))
+
+        advanceUntilIdle()
+
+        assertTrue(viewModel.todayTasks.value.isEmpty())
     }
 
     @Test

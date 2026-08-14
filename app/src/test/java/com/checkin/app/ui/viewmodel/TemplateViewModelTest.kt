@@ -3,6 +3,7 @@ package com.checkin.app.ui.viewmodel
 import com.checkin.app.data.initializer.DefaultTemplateInitializer
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.prefs.RotationRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.parser.MarkdownParser
 import io.mockk.coEvery
@@ -34,6 +35,7 @@ class TemplateViewModelTest {
     private lateinit var templateRepository: TemplateRepository
     private lateinit var markdownParser: MarkdownParser
     private lateinit var defaultTemplateInitializer: DefaultTemplateInitializer
+    private lateinit var rotationRepository: RotationRepository
 
     private val testDispatcher = StandardTestDispatcher()
     private val realParser = MarkdownParser()
@@ -59,7 +61,9 @@ class TemplateViewModelTest {
         templateRepository = mockk(relaxed = true)
         markdownParser = realParser
         defaultTemplateInitializer = mockk(relaxed = true)
-        viewModel = TemplateViewModel(templateRepository, markdownParser, defaultTemplateInitializer)
+        rotationRepository = mockk(relaxed = true)
+        every { rotationRepository.config } returns flowOf("")
+        viewModel = TemplateViewModel(templateRepository, markdownParser, defaultTemplateInitializer, rotationRepository)
     }
 
     @After
@@ -162,6 +166,31 @@ class TemplateViewModelTest {
         assertTrue(viewModel.canSave.value)
     }
 
+
+
+    @Test
+    fun setTemplateDays_savesRotationConfig() = runTest {
+        coEvery { rotationRepository.saveConfig(any()) } returns Unit
+
+        viewModel.setTemplateDays(1L, setOf(1, 3, 5))
+        advanceUntilIdle()
+
+        coVerify { rotationRepository.saveConfig("1:1,3,5") }
+        assertEquals(setOf(1, 3, 5), viewModel.rotationConfig.value[1L])
+    }
+
+    @Test
+    fun setTemplateDays_emptyDaysRemovesEntry() = runTest {
+        coEvery { rotationRepository.saveConfig(any()) } returns Unit
+
+        viewModel.setTemplateDays(1L, setOf(1))
+        advanceUntilIdle()
+        viewModel.setTemplateDays(1L, emptySet())
+        advanceUntilIdle()
+
+        assertTrue(viewModel.rotationConfig.value[1L] == null)
+        coVerify { rotationRepository.saveConfig("") }
+    }
 
     @Test
     fun deactivateTemplate_callsRepository() = runTest {

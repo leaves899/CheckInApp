@@ -6,11 +6,13 @@ import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.TaskCategory
 import com.checkin.app.data.prefs.CycleRepository
+import com.checkin.app.data.prefs.RotationRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.batch.BatchCheckInPlanner
 import com.checkin.app.domain.checkin.CheckInLogic
 import com.checkin.app.domain.plan.CycleProgress
+import com.checkin.app.domain.plan.DayRotationCalculator
 import com.checkin.app.domain.plan.TrainingCycleCalculator
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.StatsCalculator
@@ -40,6 +42,7 @@ class HomeViewModel @Inject constructor(
     private val recordRepository: RecordRepository,
     private val dataGenerationSignal: DataGenerationSignal,
     private val cycleRepository: CycleRepository,
+    private val rotationRepository: RotationRepository,
     private val clock: Clock
 ) : ViewModel() {
 
@@ -117,8 +120,20 @@ class HomeViewModel @Inject constructor(
             // backup imports instead of relying on flow invalidation alone.
             dataGenerationSignal.version
                 .flatMapLatest {
-                    // 多模板并行：今日任务 = 所有启用模板的当日任务合并
-                    templateRepository.getActiveTemplates()
+                    // 多模板并行 + 循环计划：今日任务 = 启用模板中“今天生效”的任务合并
+                    combine(
+                        templateRepository.getActiveTemplates(),
+                        rotationRepository.config
+                    ) { templates, configText ->
+                        val rotation = DayRotationCalculator.parseConfig(configText)
+                        val activeIds = DayRotationCalculator.templatesForDay(
+                            templates.map { template ->
+                                template.id to rotation[template.id]
+                            },
+                            dayOfWeek
+                        ).toSet()
+                        templates.filter { it.id in activeIds }
+                    }
                         .flatMapLatest { templates ->
                             val tasksFlow: Flow<List<DailyTask>> = if (templates.isEmpty()) {
                                 flowOf(emptyList())

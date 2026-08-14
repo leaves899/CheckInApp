@@ -239,6 +239,16 @@
 - 单测 +6：ReminderMessageBuilder（早/晚/无任务/完成庆祝/百分比/测试文案）
 - 测试基线：**34 套件 259 用例** × debug/release
 
+
+### R31 循环计划（按星期轮换模板）
+- `DayRotationCalculator`（纯逻辑）：星期文本解析、轮换配置解析/格式化（“1:1,3,5;2:2,4”）、
+  按星期过滤生效模板（null = 每天生效）
+- `RotationRepository`（DataStore）：模板 → 生效星期映射持久化（复用 cycle DataStore）
+- `HomeViewModel`：今日任务 = 启用模板中“今天生效”的任务合并（循环计划 × 多模板并行）
+- UI：模板卡片新增“🔄”循环配置按钮（选择生效星期，不选 = 每天生效）
+- 单测 +10：DayRotationCalculator 6 + HomeViewModel 2（合并/排除）+ TemplateViewModel 2（保存/清除）
+- 测试基线：**35 套件 269 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

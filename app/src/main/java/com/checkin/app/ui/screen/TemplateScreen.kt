@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,21 +23,28 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -44,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.domain.template.TemplateShareFormatter
@@ -70,8 +79,20 @@ fun TemplateScreen(
     }
 
     val templates by viewModel.templates.collectAsState()
+    val rotationConfig by viewModel.rotationConfig.collectAsState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var rotationTemplate by remember { mutableStateOf<PlanTemplate?>(null) }
+
+    // 循环计划配置对话框
+    rotationTemplate?.let { template ->
+        RotationDialog(
+            template = template,
+            currentDays = rotationConfig[template.id],
+            onSave = { days -> viewModel.setTemplateDays(template.id, days) },
+            onDismiss = { rotationTemplate = null }
+        )
+    }
 
     // 模板导入：从外部文件读取 Markdown 创建模板
     val importLauncher = rememberLauncherForActivityResult(
@@ -192,6 +213,7 @@ fun TemplateScreen(
                             }
                         },
                         onDelete = { viewModel.deleteTemplate(template) },
+                        onRotation = { rotationTemplate = template },
                         onCopy = {
                             clipboard.setText(
                                 AnnotatedString(TemplateShareFormatter.format(template))
@@ -224,7 +246,8 @@ fun TemplateCard(
     onDelete: () -> Unit,
     onActivate: () -> Unit = {},
     onCopy: () -> Unit = {},
-    onShare: () -> Unit = {}
+    onShare: () -> Unit = {},
+    onRotation: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -281,6 +304,15 @@ fun TemplateCard(
                 }
             }
 
+            // 循环计划：配置生效星期
+            IconButton(onClick = onRotation) {
+                Icon(
+                    imageVector = Icons.Default.DateRange,
+                    contentDescription = "配置循环星期",
+                    tint = AppColors.TextSecondary
+                )
+            }
+
             // 复制模板 Markdown
             IconButton(onClick = onCopy) {
                 Icon(
@@ -309,4 +341,53 @@ fun TemplateCard(
             }
         }
     }
+}
+
+/** 循环计划配置对话框：选择模板生效星期（不选 = 每天生效）。 */
+@Composable
+private fun RotationDialog(
+    template: com.checkin.app.data.model.PlanTemplate,
+    currentDays: Set<Int>?,
+    onSave: (Set<Int>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selected by remember { mutableStateOf(currentDays ?: emptySet()) }
+    val dayLabels = listOf("一", "二", "三", "四", "五", "六", "日")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🔄 循环计划：" + template.name) },
+        text = {
+            Column {
+                Text(
+                    text = "选择该模板生效的星期；不选择则每天生效（多模板并行时合并显示）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..7).forEach { day ->
+                        FilterChip(
+                            selected = day in selected,
+                            onClick = {
+                                selected = if (day in selected) selected - day else selected + day
+                            },
+                            label = { Text("周" + dayLabels[day - 1], fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(selected)
+                    onDismiss()
+                }
+            ) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }

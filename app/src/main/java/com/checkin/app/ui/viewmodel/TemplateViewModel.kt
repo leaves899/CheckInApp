@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.initializer.DefaultTemplateInitializer
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.prefs.RotationRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.parser.MarkdownParser
+import com.checkin.app.domain.plan.DayRotationCalculator
 import com.checkin.app.domain.template.TemplateEditorValidator
 import com.checkin.app.domain.template.TemplateImportParser
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +31,8 @@ import javax.inject.Inject
 class TemplateViewModel @Inject constructor(
     private val templateRepository: TemplateRepository,
     private val markdownParser: MarkdownParser,
-    private val defaultTemplateInitializer: DefaultTemplateInitializer
+    private val defaultTemplateInitializer: DefaultTemplateInitializer,
+    private val rotationRepository: RotationRepository
 ) : ViewModel() {
 
     companion object {
@@ -39,6 +42,10 @@ class TemplateViewModel @Inject constructor(
 
     private val _templates = MutableStateFlow<List<PlanTemplate>>(emptyList())
     val templates: StateFlow<List<PlanTemplate>> = _templates.asStateFlow()
+
+    /** 循环计划：模板 id → 生效星期（null = 每天生效）。 */
+    private val _rotationConfig = MutableStateFlow<Map<Long, Set<Int>?>>(emptyMap())
+    val rotationConfig: StateFlow<Map<Long, Set<Int>?>> = _rotationConfig.asStateFlow()
 
     private val _currentTemplate = MutableStateFlow<PlanTemplate?>(null)
     val currentTemplate: StateFlow<PlanTemplate?> = _currentTemplate.asStateFlow()
@@ -103,6 +110,24 @@ class TemplateViewModel @Inject constructor(
             templateRepository.getAllTemplates().collect { templates ->
                 _templates.value = templates
             }
+            rotationRepository.config.collect { configText ->
+                _rotationConfig.value = DayRotationCalculator.parseConfig(configText)
+            }
+        }
+    }
+
+    /** 设置模板的生效星期（空集 = 每天生效）；保存到轮换配置。 */
+    fun setTemplateDays(templateId: Long, days: Set<Int>) {
+        viewModelScope.launch {
+            val updated = _rotationConfig.value.toMutableMap().apply {
+                if (days.isEmpty()) {
+                    remove(templateId)
+                } else {
+                    this[templateId] = days
+                }
+            }
+            _rotationConfig.value = updated
+            rotationRepository.saveConfig(DayRotationCalculator.formatConfig(updated))
         }
     }
 
