@@ -59,6 +59,25 @@ android {
         kotlinCompilerExtensionVersion = "1.5.8"
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric fetches android-all jars at test runtime through its
+            // own HttpURLConnection (env proxy vars are not read), so the local
+            // proxy is passed as JVM system properties. CI has direct internet
+            // access and no local proxy, so the args are skipped there.
+            all {
+                if (System.getenv("GITHUB_ACTIONS") != "true") {
+                    it.jvmArgs(
+                        "-Dhttp.proxyHost=127.0.0.1",
+                        "-Dhttp.proxyPort=7897",
+                        "-Dhttps.proxyHost=127.0.0.1",
+                        "-Dhttps.proxyPort=7897"
+                    )
+                }
+            }
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -115,6 +134,12 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-reflect:1.9.22")
     // Real org.json for JVM unit tests (Android framework stubs are incomplete)
     testImplementation("org.json:json:20240303")
+    // Robolectric: provides the real Android framework (incl. SQLite) on the
+    // JVM so Room in-memory databases can back BackupService transaction tests
+    // without an emulator. 4.13+ supports the JDK 21 toolchain in use here.
+    // The android-all jar it needs at runtime is pre-seeded in ~/.m2/repository
+    // (org.robolectric:android-all-instrumented:14-robolectric-10818077-i6).
+    testImplementation("org.robolectric:robolectric:4.13")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation(composeBom)
