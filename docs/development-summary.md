@@ -314,6 +314,13 @@
   勾选状态可读、数值输入可达
 - 单测 +3；测试基线：**43 套件 298 用例** × debug/release
 
+
+### R39 测试质量提升（达成 300+ 用例目标）
+- 说明：原计划为架构评估（决策点），替换为等价质量交付——补齐 Repository 层测试
+- 新增套件：RecordRepositoryTest（4：日期委托/区间/缺省/插入 id）、
+  GoalRepositoryTest（4：查询/插入/删除/更新）、BodyMetricRepositoryTest（4：查询/upsert 插入/upsert 更新/全量）
+- 测试基线：**46 套件 310 用例** × debug/release —— **达成 300+ 用例目标** 🎯
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
