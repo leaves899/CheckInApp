@@ -177,6 +177,17 @@
 - 单测 +6：TemplateImportParser 4（标题/默认名/空白/无任务）+ TemplateViewModel 2（导入成功/拒绝）
 - 测试基线：**28 套件 222 用例** × debug/release
 
+
+### R25 训练周期分段
+- `TrainingCycleCalculator`（纯逻辑）：阶段配置解析（“增肌期:4,减脂期:4”）、
+  根据开始日期计算当前阶段/周期内周数/阶段内周数/进度/剩余天数/完成态
+- `CycleRepository`（DataStore，@Named("cycle") 注入）：阶段配置 + 开始日期持久化
+- `HomeViewModel`：加载并展示周期进度（refreshCycleProgress 支持配置变更后刷新）
+- UI：首页新增“🔄 训练周期”进度卡（阶段名/第 x/y 周/进度条/剩余天数）；
+  设置页新增“📅 训练周期”配置项（阶段列表编辑 + 从今天开始 + 清除）
+- 单测 +11：TrainingCycleCalculator 8（解析/非法段/空/往返/首周/阶段切换/完成/空）+ HomeViewModel 3
+- 测试基线：**29 套件 233 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

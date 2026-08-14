@@ -24,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -175,6 +176,30 @@ fun SettingsScreen(
                 onSelect = viewModel::setLanguage
             )
 
+            Spacer(modifier = Modifier.height(12.dp))
+            // 训练周期（v2.0）
+            val cycleConfig by viewModel.cycleConfig.collectAsState()
+            var showCycleDialog by remember { mutableStateOf(false) }
+            SettingsButtonItem(
+                title = "📅 训练周期",
+                subtitle = cycleConfig.ifBlank { "未设置（如：增肌期:4,减脂期:4）" },
+                onClick = { showCycleDialog = true }
+            )
+            if (showCycleDialog) {
+                CycleConfigDialog(
+                    current = cycleConfig,
+                    onSave = { text ->
+                        viewModel.saveCycle(text)
+                        showCycleDialog = false
+                    },
+                    onClear = {
+                        viewModel.clearCycle()
+                        showCycleDialog = false
+                    },
+                    onDismiss = { showCycleDialog = false }
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
             Text("数据管理", style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
             Spacer(modifier = Modifier.height(12.dp))
@@ -313,6 +338,46 @@ fun SettingsButtonItem(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppColors.TextSecondary)
         }
     }
+}
+
+/** 训练周期配置对话框：阶段列表（如 增肌期:4,减脂期:4）+ 保存/清除。 */
+@Composable
+private fun CycleConfigDialog(
+    current: String,
+    onSave: (String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("训练周期设置") },
+        text = {
+            Column {
+                Text(
+                    text = "按顺序输入阶段，格式：名称:周数，用逗号分隔（如 增肌期:4,减脂期:4）。保存后从今天开始计算。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text("增肌期:4,减脂期:4") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) }) { Text("保存") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onClear) { Text("清除", color = AppColors.Error) }
+                TextButton(onClick = onDismiss) { Text("取消") }
+            }
+        }
+    )
 }
 
 /** 语言选择项：跟随系统 / 中文 / English。 */

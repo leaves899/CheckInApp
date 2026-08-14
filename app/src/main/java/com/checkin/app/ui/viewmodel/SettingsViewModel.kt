@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.backup.BackupService
 import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.data.prefs.CycleRepository
 import com.checkin.app.data.prefs.LanguageCode
 import com.checkin.app.data.prefs.LanguageRepository
 import com.checkin.app.data.model.ReminderSetting
@@ -41,6 +42,7 @@ class SettingsViewModel @Inject constructor(
     private val templateRepository: TemplateRepository,
     private val recordRepository: RecordRepository,
     private val languageRepository: LanguageRepository,
+    private val cycleRepository: CycleRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -66,6 +68,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _languageCode = MutableStateFlow(LanguageCode.SYSTEM)
     val languageCode: StateFlow<String> = _languageCode.asStateFlow()
+
+    private val _cycleConfig = MutableStateFlow("")
+    val cycleConfig: StateFlow<String> = _cycleConfig.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -98,6 +103,7 @@ class SettingsViewModel @Inject constructor(
             }
 
             _languageCode.value = languageRepository.languageCode.first()
+            _cycleConfig.value = cycleRepository.config.first()
         }
     }
 
@@ -106,6 +112,24 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             languageRepository.setLanguage(code)
             _languageCode.value = code
+        }
+    }
+
+    /** 保存训练周期（阶段配置 + 从今天开始）。 */
+    fun saveCycle(configText: String) {
+        viewModelScope.launch {
+            cycleRepository.saveCycle(configText, LocalDate.now().toString())
+            _cycleConfig.value = configText
+            _message.value = "训练周期已保存"
+        }
+    }
+
+    /** 清除训练周期配置。 */
+    fun clearCycle() {
+        viewModelScope.launch {
+            cycleRepository.clearCycle()
+            _cycleConfig.value = ""
+            _message.value = "训练周期已清除"
         }
     }
 

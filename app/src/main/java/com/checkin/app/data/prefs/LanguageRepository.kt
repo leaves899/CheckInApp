@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 /** 语言偏好：跟随系统 / 中文 / English。 */
@@ -38,7 +39,7 @@ internal fun mapLanguageCode(prefs: Preferences): String =
  */
 @Singleton
 class LanguageRepository @Inject constructor(
-    private val dataStore: DataStore<Preferences>
+    @Named("language") private val dataStore: DataStore<Preferences>
 ) {
 
     /** 当前语言代码（默认跟随系统）。 */

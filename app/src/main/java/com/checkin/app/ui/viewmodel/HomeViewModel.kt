@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.TaskCategory
+import com.checkin.app.data.prefs.CycleRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.batch.BatchCheckInPlanner
 import com.checkin.app.domain.checkin.CheckInLogic
+import com.checkin.app.domain.plan.CycleProgress
+import com.checkin.app.domain.plan.TrainingCycleCalculator
 import com.checkin.app.domain.signal.DataGenerationSignal
 import com.checkin.app.domain.stats.StatsCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +39,7 @@ class HomeViewModel @Inject constructor(
     private val templateRepository: TemplateRepository,
     private val recordRepository: RecordRepository,
     private val dataGenerationSignal: DataGenerationSignal,
+    private val cycleRepository: CycleRepository,
     private val clock: Clock
 ) : ViewModel() {
 
@@ -59,6 +63,10 @@ class HomeViewModel @Inject constructor(
     private val _makeUpRecords = MutableStateFlow<Map<Long, CheckInRecord>>(emptyMap())
     val makeUpRecords: StateFlow<Map<Long, CheckInRecord>> = _makeUpRecords.asStateFlow()
 
+    /** 训练周期进度（未配置时为 null）。 */
+    private val _cycleProgress = MutableStateFlow<CycleProgress?>(null)
+    val cycleProgress: StateFlow<CycleProgress?> = _cycleProgress.asStateFlow()
+
     /** 最近一次批量补打的任务数（0 = 无操作），供补卡对话框展示结果。 */
     private val _lastBatchCount = MutableStateFlow(0)
     val lastBatchCount: StateFlow<Int> = _lastBatchCount.asStateFlow()
@@ -68,6 +76,28 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadTodayData()
+        loadCycleProgress()
+    }
+
+    /** 重新加载训练周期进度（周期配置变更后调用）。 */
+    fun refreshCycleProgress() {
+        loadCycleProgress()
+    }
+
+    private fun loadCycleProgress() {
+        viewModelScope.launch {
+            val configText = cycleRepository.config.first()
+            val startText = cycleRepository.startDate.first()
+            val phases = TrainingCycleCalculator.parseConfig(configText)
+            val start = startText?.let { text ->
+                runCatching { java.time.LocalDate.parse(text) }.getOrNull()
+            }
+            _cycleProgress.value = if (phases.isEmpty() || start == null) {
+                null
+            } else {
+                TrainingCycleCalculator.progress(phases, start, todayDate())
+            }
+        }
     }
 
     private fun todayDate(): LocalDate = LocalDate.now(clock)

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.ui.component.ActivityRings
+import com.checkin.app.ui.component.CycleProgressCard
 import com.checkin.app.ui.component.MakeUpDialog
 import com.checkin.app.ui.component.TaskCard
 import com.checkin.app.ui.component.TopDateBar
@@ -47,6 +48,7 @@ fun HomeScreen(
     val todayRecords by viewModel.todayRecords.collectAsState()
     val completionRate by viewModel.completionRate.collectAsState()
     val greeting by viewModel.greeting.collectAsState()
+    val cycleProgress by viewModel.cycleProgress.collectAsState()
 
     var showMakeUpDialog by remember { mutableStateOf(false) }
     var makeUpDate by remember { mutableStateOf(LocalDate.now().minusDays(1)) }
@@ -74,6 +76,12 @@ fun HomeScreen(
             date = LocalDate.now(),
             greeting = greeting
         )
+
+        // 训练周期进度（v2.0）
+        cycleProgress?.let { progress ->
+            CycleProgressCard(progress = progress)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
         // 批量操作入口：一键全勾 + 补卡
         Row(

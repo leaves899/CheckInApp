@@ -10,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Named
 import java.time.Clock
 import javax.inject.Singleton
 
@@ -27,9 +28,19 @@ object AppModule {
 
     @Provides
     @Singleton
+    @Named("language")
     fun provideLanguageDataStore(
         @ApplicationContext context: Context
     ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
         produceFile = { context.preferencesDataStoreFile("language") }
+    )
+
+    @Provides
+    @Singleton
+    @Named("cycle")
+    fun provideCycleDataStore(
+        @ApplicationContext context: Context
+    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        produceFile = { context.preferencesDataStoreFile("cycle") }
     )
 }

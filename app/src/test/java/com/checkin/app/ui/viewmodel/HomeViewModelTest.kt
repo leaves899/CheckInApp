@@ -4,6 +4,7 @@ import com.checkin.app.data.model.CheckInRecord
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
 import com.checkin.app.data.model.TaskCategory
+import com.checkin.app.data.prefs.CycleRepository
 import com.checkin.app.data.repository.RecordRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.signal.DataGenerationSignal
@@ -37,6 +38,7 @@ class HomeViewModelTest {
     private lateinit var viewModel: HomeViewModel
     private lateinit var templateRepository: TemplateRepository
     private lateinit var recordRepository: RecordRepository
+    private lateinit var cycleRepository: CycleRepository
     private lateinit var dataGenerationSignal: DataGenerationSignal
 
     private val testDispatcher = StandardTestDispatcher()
@@ -51,10 +53,13 @@ class HomeViewModelTest {
         Dispatchers.setMain(testDispatcher)
         templateRepository = mockk(relaxed = true)
         recordRepository = mockk(relaxed = true)
+        cycleRepository = mockk(relaxed = true)
         dataGenerationSignal = DataGenerationSignal()
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
         every { templateRepository.getActiveTemplates() } returns flowOf(emptyList())
-        viewModel = HomeViewModel(templateRepository, recordRepository, dataGenerationSignal, clock)
+        every { cycleRepository.config } returns flowOf("")
+        every { cycleRepository.startDate } returns flowOf(null)
+        viewModel = HomeViewModel(templateRepository, recordRepository, dataGenerationSignal, cycleRepository, clock)
     }
 
     @After
@@ -625,6 +630,42 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 2) { recordRepository.insertRecord(any()) }
+    }
+
+
+    @Test
+    fun cycleProgress_isNullWhenNotConfigured() = runTest {
+        every { cycleRepository.config } returns flowOf("")
+        every { cycleRepository.startDate } returns flowOf(null)
+
+        advanceUntilIdle()
+
+        assertTrue(viewModel.cycleProgress.value == null)
+    }
+
+    @Test
+    fun cycleProgress_showsCurrentPhaseAndWeek() = runTest {
+        every { cycleRepository.config } returns flowOf("增肌期:4,减脂期:4")
+        every { cycleRepository.startDate } returns flowOf("2024-06-03")
+
+        viewModel.refreshCycleProgress()
+        advanceUntilIdle()
+
+        val progress = viewModel.cycleProgress.value
+        assertTrue(progress != null)
+        assertEquals("增肌期", progress!!.currentPhase!!.name)
+        assertEquals(1, progress.weekInCycle)
+        assertEquals(8, progress.totalWeeks)
+    }
+
+    @Test
+    fun cycleProgress_invalidStartFallsBackToNull() = runTest {
+        every { cycleRepository.config } returns flowOf("增肌期:4")
+        every { cycleRepository.startDate } returns flowOf("not-a-date")
+
+        advanceUntilIdle()
+
+        assertTrue(viewModel.cycleProgress.value == null)
     }
 
     @Test
