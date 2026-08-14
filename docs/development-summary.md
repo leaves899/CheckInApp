@@ -337,6 +337,17 @@
 - 测试基线：**47 套件 316 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
 - 下一里程碑：v2.3 社区与生态（R42 起）
 
+
+## v2.3 里程碑新增（2026-08-15）
+
+### R42 图片分享卡片
+- `ShareCardLayout`（纯逻辑）：1080×1440 卡片布局，指标行（emoji + 文本，零值跳过）
+- `ShareCardPainter`（android.graphics，Robolectric 可测）：背景渐变 + 强调条 + 标题/行/页脚绘制到 Bitmap
+- `ShareMetrics`：StatisticsViewModel 暴露图片卡片指标（累计次数/徽章/目标）
+- UI：统计页新增“🖼️ 图片卡片”按钮（生成 PNG → FileProvider → ACTION_SEND image/png 系统分享）
+- 单测 +5：ShareCardLayout 3 + ShareCardPainter 2
+- 测试基线：**49 套件 321 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——

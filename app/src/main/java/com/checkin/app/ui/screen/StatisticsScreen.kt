@@ -1,10 +1,14 @@
 package com.checkin.app.ui.screen
 
 import android.content.Intent
+import android.graphics.Bitmap
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
+import java.io.File
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +77,7 @@ fun StatisticsScreen(
     val yearlyReview by viewModel.yearlyReview.collectAsState()
     val shareCardText by viewModel.shareCardText.collectAsState()
     val context = LocalContext.current
+    var showImageCard by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
@@ -178,6 +185,22 @@ fun StatisticsScreen(
                     }
                 ) {
                     Text("📤 分享成果", color = AppColors.RingPrimary)
+                }
+                TextButton(onClick = { showImageCard = true }) {
+                    Text("🖼️ 图片卡片", color = AppColors.RingPrimary)
+                }
+                if (showImageCard && shareCardText != null) {
+                    val metrics = viewModel.shareMetrics.collectAsState().value
+                    ShareImageDialog(
+                        dateLabel = java.time.LocalDate.now().toString(),
+                        weeklyRate = weeklyComparison?.currentRate ?: 0f,
+                        streakDays = streakDays,
+                        totalCheckIns = metrics.totalCheckIns,
+                        unlockedBadges = metrics.unlockedBadges,
+                        totalBadges = metrics.totalBadges,
+                        achievedGoals = metrics.achievedGoals,
+                        onDismiss = { showImageCard = false }
+                    )
                 }
             }
         }
@@ -434,5 +457,67 @@ fun ProjectProgressBarChart(
     VicoProjectProgressBarChart(
         projectData = projectData,
         modifier = modifier
+    )
+}
+
+/** 图片分享卡片预览与分享对话框（v2.3）。 */
+@Composable
+private fun ShareImageDialog(
+    dateLabel: String,
+    weeklyRate: Float,
+    streakDays: Int,
+    totalCheckIns: Int,
+    unlockedBadges: Int,
+    totalBadges: Int,
+    achievedGoals: Int,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🖼️ 图片卡片") },
+        text = {
+            Text(
+                text = "将生成包含今日打卡成果的图片，通过系统分享发送给好友。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppColors.TextSecondary
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    try {
+                        val bitmap = com.checkin.app.data.share.ShareCardPainter.draw(
+                            dateLabel = dateLabel,
+                            weeklyRate = weeklyRate,
+                            streakDays = streakDays,
+                            totalCheckIns = totalCheckIns,
+                            unlockedBadges = unlockedBadges,
+                            totalBadges = totalBadges,
+                            achievedGoals = achievedGoals
+                        )
+                        val dir = File(context.cacheDir, "share_images").apply { mkdirs() }
+                        val imageFile = File(dir, "share-card.png")
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, imageFile.outputStream())
+                        val uri = FileProvider.getUriForFile(
+                            context, context.packageName + ".fileprovider", imageFile
+                        )
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "分享打卡图片"))
+                    } catch (e: Exception) {
+                        // 分享失败静默
+                    }
+                    onDismiss()
+                }
+            ) { Text("生成并分享") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
     )
 }

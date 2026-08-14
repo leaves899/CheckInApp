@@ -13,6 +13,7 @@ import com.checkin.app.domain.report.ReviewGenerator
 import com.checkin.app.domain.report.ReviewSummary
 import com.checkin.app.domain.report.ShareCardGenerator
 import com.checkin.app.domain.signal.DataGenerationSignal
+import com.checkin.app.domain.share.ShareMetrics
 import com.checkin.app.domain.stats.HeatmapDataMapper
 import com.checkin.app.domain.stats.HeatmapDay
 import com.checkin.app.domain.stats.PeriodComparison
@@ -81,6 +82,10 @@ class StatisticsViewModel @Inject constructor(
     /** 成果分享卡片文本。 */
     private val _shareCardText = MutableStateFlow<String?>(null)
     val shareCardText: StateFlow<String?> = _shareCardText.asStateFlow()
+
+    /** 图片分享卡片指标（v2.3）。 */
+    private val _shareMetrics = MutableStateFlow(ShareMetrics())
+    val shareMetrics: StateFlow<ShareMetrics> = _shareMetrics.asStateFlow()
 
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -173,6 +178,12 @@ class StatisticsViewModel @Inject constructor(
                 dateLabel = today.toString(),
                 weeklyRate = _weeklyCompletionRate.value,
                 streakDays = _streakDays.value,
+                totalCheckIns = historyRecords.count { it.isCompleted },
+                unlockedBadges = achievements.count { it.unlocked },
+                totalBadges = achievements.size,
+                achievedGoals = achievedGoalCount(goals, tasks, historyRecords)
+            )
+            _shareMetrics.value = com.checkin.app.domain.share.ShareMetrics(
                 totalCheckIns = historyRecords.count { it.isCompleted },
                 unlockedBadges = achievements.count { it.unlocked },
                 totalBadges = achievements.size,
