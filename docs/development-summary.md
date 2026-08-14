@@ -1,4 +1,4 @@
-# CheckInApp 开发总结（v2.0.0）
+# CheckInApp 开发总结（v2.1.0）
 
 ## v1.2 里程碑新增（2026-08-15）
 
@@ -269,6 +269,14 @@
 - 说明：使用 framework KeyguardManager（无新依赖），生物识别设备上自动调用指纹/面容
 - 单测 +4：AppLockPolicy（开启未解锁/关闭/已解锁/后台重置）
 - 测试基线：**37 套件 281 用例** × debug/release
+
+
+### R34 v2.1 里程碑收尾
+- 版本 bump **2.1.0 / versionCode 7**（build.gradle.kts、设置页关于、README、release-checklist、AGENTS.md 同步）
+- v2.1 里程碑交付（R28–R33）：体重体脂(DB v6) / 自定义主题 / 提醒增强 / 循环计划 / 自动加密备份 / 生物识别锁
+- 测试基线：**37 套件 281 用例** × debug/release 全绿（300+ 用例目标临近）；
+  lint + assembleDebug + assembleRelease 通过
+- 下一里程碑：v2.2 质量与发布（R35 起）
 
 ## v1.1 里程碑新增（2026-08-15）
 

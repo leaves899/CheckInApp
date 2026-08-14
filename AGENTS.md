@@ -10,12 +10,12 @@
 | UI | Jetpack Compose + Material Design 3 |
 | Architecture | MVVM + layered packages (`data` / `domain` / `ui` / `di`) |
 | DI | Hilt |
-| Persistence | Room (DB version **5**, migrations `1→2`, `2→3`, `3→4`, `4→5`) |
+| Persistence | Room (DB version **6**, migrations `1→2`, `2→3`, `3→4`, `4→5`, `5→6`) |
 | Async | Kotlin Coroutines + Flow |
 | Preferences | DataStore Preferences |
 | Package | `com.checkin.app` |
 | minSdk / targetSdk / compileSdk | 26 / 34 / 34 |
-| versionName / versionCode | **2.0.0** / **6** |
+| versionName / versionCode | **2.1.0** / **7** |
 | AGP / Kotlin / Gradle | 8.2.2 / 1.9.22 / 8.5 |
 | Compose compiler | 1.5.8 (BOM `2024.02.00`) |
 | CI | `.github/workflows/android-ci.yml` (`test`, `lint`, `assembleDebug`, `assembleRelease`) |
