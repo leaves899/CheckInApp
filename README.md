@@ -1,4 +1,4 @@
-# CheckInApp（打卡助手）v1.2.0
+# CheckInApp（打卡助手）v1.3.0
 
 纯本地数据的 Android 健身打卡应用：用 Markdown 管理周训练计划，支持每日勾选/数值打卡、进度环、统计、本地提醒与 JSON 备份恢复。
 
@@ -7,7 +7,7 @@
 - Kotlin + Jetpack Compose (Material 3)
 - Room + Hilt + Coroutines / Flow
 - minSdk 26 / targetSdk 34
-- versionName `1.2.0` / versionCode `4`
+- versionName `1.3.0` / versionCode `5`
 
 ## 环境要求
 
@@ -56,8 +56,8 @@ GitHub Actions：`.github/workflows/android-ci.yml` 在 `push` / `pull_request` 
 | 字段 | 值 |
 |------|-----|
 | applicationId | `com.checkin.app` |
-| versionName | `1.2.0` |
-| versionCode | `4` |
+| versionName | `1.3.0` |
+| versionCode | `5` |
 | 启动名 | 打卡助手 |
 
 ## 项目结构（简）

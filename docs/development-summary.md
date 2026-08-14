@@ -1,4 +1,4 @@
-# CheckInApp 开发总结（v1.2.0）
+# CheckInApp 开发总结（v1.3.0）
 
 ## v1.2 里程碑新增（2026-08-15）
 
@@ -137,6 +137,13 @@
 - UI：统计页回顾卡片内新增“📤 分享成果”按钮（ACTION_SEND text/plain 系统分享）
 - 单测 +4：ShareCardGenerator 3（全指标/零值省略/无徽章行）+ StatisticsViewModel 1
 - 测试基线：**25 套件 206 用例** × debug/release
+
+
+### R21 v1.3 里程碑收尾
+- 版本 bump **1.3.0 / versionCode 5**（build.gradle.kts、设置页关于、README、release-checklist、AGENTS.md 同步）
+- v1.3 里程碑交付（R15–R20）：训练目标(DB v5) / 成就徽章 / 日历热力图 / 周期对比 / 月年回顾 / 分享卡片
+- 测试基线：**25 套件 206 用例** × debug/release 全绿；lint + assembleDebug + assembleRelease 通过
+- 下一里程碑：v2.0 平台能力（R22 起）
 
 ## v1.1 里程碑新增（2026-08-15）
 
