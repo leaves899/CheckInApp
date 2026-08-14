@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,7 +64,8 @@ fun NumberInputChip(
         shape = RoundedCornerShape(20.dp),
         color = if (isCompleted) accentColor.copy(alpha = 0.2f)
         else AppColors.CardBackground,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f))
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
+        modifier = Modifier.semantics { contentDescription = "记录数值，点击输入" }
     ) {
         Text(
             text = when {

@@ -306,6 +306,14 @@
 - 单测 +8：CrashLogFormatter 5（文件名/格式/截断/保留）+ CrashLogRecorder 3（Robolectric 写文件/保留/清除）
 - 测试基线：**42 套件 295 用例** × debug/release
 
+
+### R38 无障碍
+- `NumberInputChip` 增加 contentDescription 语义（“记录数值，点击输入”，TalkBack 可读出）
+- 审计：全部 Icon 均有 contentDescription（底部导航由标签文本提供语义，图标 decorative）
+- `AccessibilityUiTest`（Robolectric Compose）：关键交互可点击（hasClickAction）、
+  勾选状态可读、数值输入可达
+- 单测 +3；测试基线：**43 套件 298 用例** × debug/release
+
 ## v1.1 里程碑新增（2026-08-15）
 
 - **备份安全加固**：`BackupServiceTest` 端到端事务测试（Robolectric + Room in-memory，5 用例）——
