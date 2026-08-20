@@ -5,8 +5,8 @@
 质量门覆盖（CI 同款）：
 
 ```powershell
-.\gradlew.bat test            # 46 套件 310+ 用例（debug/release）
-.\gradlew.bat lint            # 0 issue
+.\gradlew.bat test            # 53 套件 348 用例（当前源码；debug/release 变体同一套测试）
+.\gradlew.bat lint            # 0 errors（warnings allowed）
 .\gradlew.bat assembleDebug   # debug APK
 .\gradlew.bat assembleRelease # release APK
 ```

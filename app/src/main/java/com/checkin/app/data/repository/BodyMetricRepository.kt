@@ -26,7 +26,13 @@ class BodyMetricRepository @Inject constructor(
         if (existing == null) {
             bodyMetricDao.insert(metric)
         } else {
-            bodyMetricDao.update(metric.copy(id = existing.id))
+            bodyMetricDao.update(
+                metric.copy(
+                    id = existing.id,
+                    weightKg = metric.weightKg ?: existing.weightKg,
+                    bodyFatPercent = metric.bodyFatPercent ?: existing.bodyFatPercent
+                )
+            )
         }
     }
 

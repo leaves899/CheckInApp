@@ -36,27 +36,27 @@ object HealthAggregator {
             )
         }
         val sorted = metrics.sortedBy { it.date }
-        val first = sorted.first()
-        val latest = sorted.last()
-        val hasWeight = first.weightKg != null && latest.weightKg != null
-        val hasFat = first.bodyFatPercent != null && latest.bodyFatPercent != null
-        val weightChange = if (hasWeight) latest.weightKg!! - first.weightKg!! else null
-        val fatChange = if (hasFat) latest.bodyFatPercent!! - first.bodyFatPercent!! else null
+        val weights = sorted.mapNotNull { it.weightKg }
+        val bodyFats = sorted.mapNotNull { it.bodyFatPercent }
+        val latestWeight = weights.lastOrNull()
+        val latestBodyFat = bodyFats.lastOrNull()
+        val weightChange = if (weights.size >= 2) latestWeight!! - weights.first() else null
+        val fatChange = if (bodyFats.size >= 2) latestBodyFat!! - bodyFats.first() else null
 
         val summary = buildSummary(
-            latestWeightKg = latest.weightKg,
+            latestWeightKg = latestWeight,
             weightChange = weightChange,
-            latestBodyFat = latest.bodyFatPercent,
+            latestBodyFat = latestBodyFat,
             bodyFatChange = fatChange,
             weeklyRate = weeklyRate,
             recordCount = metrics.size
         )
         return HealthAggregate(
-            latestWeightKg = latest.weightKg,
+            latestWeightKg = latestWeight,
             weightChange = weightChange,
-            latestBodyFat = latest.bodyFatPercent,
+            latestBodyFat = latestBodyFat,
             bodyFatChange = fatChange,
-            hasTrendData = hasWeight || hasFat,
+            hasTrendData = weights.size >= 2 || bodyFats.size >= 2,
             summary = summary
         )
     }
@@ -71,15 +71,27 @@ object HealthAggregator {
     ): String {
         val sb = StringBuilder()
         sb.append("已记录 ").append(recordCount).append(" 条健康数据。")
-        if (weightChange != null) {
-            sb.append("体重 ").append(formatChange(weightChange)).append("（现 ")
-                .append(formatFloat(latestWeightKg)).append(" kg）")
+        val metricSummaries = buildList {
+            latestWeightKg?.let { weight ->
+                add(
+                    if (weightChange != null) {
+                        "体重 ${formatChange(weightChange)}（现 ${formatFloat(weight)} kg）"
+                    } else {
+                        "当前体重 ${formatFloat(weight)} kg"
+                    }
+                )
+            }
+            latestBodyFat?.let { fat ->
+                add(
+                    if (bodyFatChange != null) {
+                        "体脂 ${formatChange(bodyFatChange)}（现 ${formatFloat(fat)}%）"
+                    } else {
+                        "当前体脂 ${formatFloat(fat)}%"
+                    }
+                )
+            }
         }
-        if (bodyFatChange != null) {
-            if (weightChange != null) sb.append("，")
-            sb.append("体脂 ").append(formatChange(bodyFatChange)).append("（现 ")
-                .append(formatFloat(latestBodyFat)).append("%）")
-        }
+        if (metricSummaries.isNotEmpty()) sb.append(metricSummaries.joinToString("，"))
         sb.append(trainingNote(weeklyRate))
         return sb.toString()
     }

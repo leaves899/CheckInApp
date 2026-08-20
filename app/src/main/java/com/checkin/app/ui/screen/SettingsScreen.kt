@@ -54,6 +54,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.checkin.app.R
 import com.checkin.app.data.prefs.LanguageCode
+import com.checkin.app.domain.changelog.Changelog
 import com.checkin.app.domain.theme.ThemePalettes
 import com.checkin.app.ui.theme.AppColors
 import com.checkin.app.ui.viewmodel.BodyMetricViewModel
@@ -715,8 +716,9 @@ private fun ChangelogDialog(onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 400.dp)
+                    .verticalScroll(rememberScrollState())
             ) {
-                com.checkin.app.domain.release.Changelog.entries.forEach { entry ->
+                Changelog.entries.forEach { entry ->
                     Text(
                         text = "v" + entry.version + " · " + entry.title,
                         style = MaterialTheme.typography.titleSmall,

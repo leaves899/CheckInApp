@@ -130,6 +130,29 @@ class StatsCalculatorTest {
         assertEquals(3, streak)
     }
 
+    @Test
+    fun `best streak finds historical run when today is incomplete`() {
+        val tasks = mapOf(
+            1 to listOf(task(id = 1)),
+            2 to listOf(task(id = 2)),
+            3 to listOf(task(id = 3)),
+            4 to listOf(task(id = 4))
+        )
+        val records = listOf(
+            record(1, "2024-01-01", null, true),
+            record(2, "2024-01-02", null, true),
+            record(3, "2024-01-03", null, false)
+        )
+
+        val best = StatsCalculator.calculateBestStreak(
+            today = LocalDate.of(2024, 1, 4),
+            tasksByDay = tasks,
+            records = records
+        )
+
+        assertEquals(2, best)
+    }
+
     private fun task(id: Long, type: String = "CHECKBOX", target: Int? = null) = DailyTask(
         id = id,
         templateId = 1,

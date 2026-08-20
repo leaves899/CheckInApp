@@ -50,6 +50,26 @@ class BodyMetricRepositoryTest {
     }
 
     @Test
+    fun `upsert preserves an existing field when only the other field is supplied`() = runTest {
+        val existing = metric("2026-08-15").copy(
+            id = 5L,
+            weightKg = 68f,
+            bodyFatPercent = 20f
+        )
+        coEvery { dao.getByDate("2026-08-15") } returns existing
+
+        repository.upsert(
+            BodyMetric(date = "2026-08-15", weightKg = null, bodyFatPercent = 18f)
+        )
+
+        coVerify {
+            dao.update(match {
+                it.id == 5L && it.weightKg == 68f && it.bodyFatPercent == 18f
+            })
+        }
+    }
+
+    @Test
     fun `getAllMetricsOnce delegates`() = runTest {
         coEvery { dao.getAllMetricsOnce() } returns listOf(metric("2026-08-15"))
 

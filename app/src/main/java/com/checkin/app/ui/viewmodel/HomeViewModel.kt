@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -157,7 +158,7 @@ class HomeViewModel @Inject constructor(
                             ) { tasks, records -> tasks to records }
                         }
                 }
-                .collect { (tasks, records) ->
+                .collectLatest { (tasks, records) ->
                     _todayTasks.value = tasks
                     _todayRecords.value = records.associateBy { it.taskId }
                     updateCompletionRate()
@@ -193,30 +194,50 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun updateInsights() {
+    private suspend fun updateInsights() {
+        val today = todayDate()
         val total = _todayTasks.value.size
-        val completed = _todayRecords.value.values.count { it.isCompleted }
-        viewModelScope.launch {
-            val today = todayDate()
-            val tasksByDay = _todayTasks.value.groupBy { it.dayOfWeek }
-            val records = recordRepository
-                .getRecordsByDateRange(today.minusDays(13).toString(), today.toString())
-                .first()
-            val streak = StatsCalculator.calculateStreak(today, tasksByDay, records)
-            val lastWeek = StatsCalculator.summarize(
-                StatsCalculator.calculateRange(
-                    today.minusDays(7), today.minusDays(1), tasksByDay, records
-                )
-            )
-            _insights.value = TrainingInsights.generate(
-                weeklyRate = _completionRate.value,
-                lastWeekRate = lastWeek.completionRate,
-                streakDays = streak,
-                bestStreakDays = 0,
-                completedToday = completed,
-                totalTasksToday = total
-            )
+        val completed = _todayTasks.value.count { task ->
+            StatsCalculator.isTaskCompleted(task, _todayRecords.value[task.id])
         }
+        val tasksByDay = loadInsightTasksByDay()
+        val historyStart = today.minusDays(364)
+        val records = recordRepository
+            .getRecordsByDateRange(historyStart.toString(), today.toString())
+            .first()
+        val weekStart = today.minusDays(today.dayOfWeek.value.toLong() - 1)
+        val currentWeekRate = StatsCalculator.summarize(
+            StatsCalculator.calculateRange(weekStart, today, tasksByDay, records)
+        ).completionRate
+        val previousWeekRate = StatsCalculator.summarize(
+            StatsCalculator.calculateRange(
+                weekStart.minusDays(7),
+                weekStart.minusDays(1),
+                tasksByDay,
+                records
+            )
+        ).completionRate
+        val streak = StatsCalculator.calculateStreak(today, tasksByDay, records)
+        val bestStreak = StatsCalculator.calculateBestStreak(today, tasksByDay, records)
+        _insights.value = TrainingInsights.generate(
+            weeklyRate = currentWeekRate,
+            lastWeekRate = previousWeekRate,
+            streakDays = streak,
+            bestStreakDays = bestStreak,
+            completedToday = completed,
+            totalTasksToday = total
+        )
+    }
+
+    private suspend fun loadInsightTasksByDay(): Map<Int, List<DailyTask>> {
+        val templates = templateRepository.getActiveTemplates().first()
+        if (templates.isEmpty()) return emptyMap()
+        val rotation = DayRotationCalculator.parseConfig(rotationRepository.config.first())
+        return templates.flatMap { template ->
+            val activeDays = rotation[template.id]
+            templateRepository.getTasksByTemplate(template.id).first()
+                .filter { task -> activeDays == null || task.dayOfWeek in activeDays }
+        }.groupBy { it.dayOfWeek }
     }
 
     /**

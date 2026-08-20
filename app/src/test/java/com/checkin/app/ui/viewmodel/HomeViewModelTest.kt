@@ -61,6 +61,7 @@ class HomeViewModelTest {
         every { recordRepository.getRecordsByDate(any()) } returns flowOf(emptyList())
         every { recordRepository.getRecordsByDateRange(any(), any()) } returns flowOf(emptyList())
         every { templateRepository.getActiveTemplates() } returns flowOf(emptyList())
+        every { templateRepository.getTasksByTemplate(any()) } returns flowOf(emptyList())
         every { cycleRepository.config } returns flowOf("")
         every { cycleRepository.startDate } returns flowOf(null)
         every { rotationRepository.config } returns flowOf("")
@@ -267,9 +268,10 @@ class HomeViewModelTest {
         dataGenerationSignal.notifyDataChanged()
         advanceUntilIdle()
 
-        // One subscription for the initial emission plus one fresh subscription
-        // per bump.
-        verify(exactly = 3) { templateRepository.getActiveTemplates() }
+        // The home flow is subscribed once initially and once per bump. Insight
+        // refreshes also read the active templates, so only the lower bound is
+        // stable for this repository call.
+        verify(atLeast = 3) { templateRepository.getActiveTemplates() }
         verify(exactly = 3) { templateRepository.getTasksByTemplateAndDay(1L, 1) }
     }
 

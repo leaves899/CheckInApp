@@ -62,4 +62,34 @@ class HealthAggregatorTest {
         assertEquals(1.5f, result.weightChange!!, 0.01f)
         assertTrue(result.summary.contains("+1.5"))
     }
+
+    @Test
+    fun `partial records use the latest non-null value for each metric`() {
+        val metrics = listOf(
+            metric("2026-08-01", weight = 72f),
+            metric("2026-08-15", fat = 20f),
+            metric("2026-08-20", weight = 70f),
+            metric("2026-08-25", fat = 18f)
+        )
+
+        val result = HealthAggregator.aggregate(metrics, weeklyRate = 0.5f)
+
+        assertEquals(70f, result.latestWeightKg!!, 0.01f)
+        assertEquals(-2f, result.weightChange!!, 0.01f)
+        assertEquals(18f, result.latestBodyFat!!, 0.01f)
+        assertEquals(-2f, result.bodyFatChange!!, 0.01f)
+        assertTrue(result.hasTrendData)
+    }
+
+    @Test
+    fun `single metric reports current value without claiming a trend`() {
+        val result = HealthAggregator.aggregate(
+            listOf(metric("2026-08-01", weight = 72f)),
+            weeklyRate = 0.5f
+        )
+
+        assertFalse(result.hasTrendData)
+        assertNull(result.weightChange)
+        assertTrue(result.summary.contains("当前体重 72.0 kg"))
+    }
 }

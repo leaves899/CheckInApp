@@ -123,6 +123,32 @@ object StatsCalculator {
         return streak
     }
 
+    /**
+     * Find the longest completed run in the lookback window.
+     * Rest days do not break a run, matching [calculateStreak] semantics.
+     */
+    fun calculateBestStreak(
+        today: LocalDate,
+        tasksByDay: Map<Int, List<DailyTask>>,
+        records: List<CheckInRecord>,
+        maxLookbackDays: Int = 365
+    ): Int {
+        if (maxLookbackDays <= 0) return 0
+        val start = today.minusDays((maxLookbackDays - 1).toLong())
+        var current = 0
+        var best = 0
+        calculateRange(start, today, tasksByDay, records).forEach { stats ->
+            if (!stats.isTrainingDay) return@forEach
+            if (stats.completedTasks == stats.totalTasks) {
+                current++
+                best = maxOf(best, current)
+            } else {
+                current = 0
+            }
+        }
+        return best
+    }
+
     fun dateString(date: LocalDate): String = date.format(formatter)
 
     private fun recordsForDate(records: List<CheckInRecord>, date: LocalDate): List<CheckInRecord> {
