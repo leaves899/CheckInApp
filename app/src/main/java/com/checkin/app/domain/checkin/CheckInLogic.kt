@@ -16,20 +16,22 @@ object CheckInLogic {
         existingRecord: CheckInRecord?,
         value: Int?,
         isCompleted: Boolean?,
-        nowMillis: Long
+        nowMillis: Long,
+        photoPath: String? = null
     ): CheckInRecord {
         val newValue = when (task?.taskType) {
-            "NUMBER" -> value
+            "NUMBER", "TIMER" -> value
             "CHECKBOX" -> existingRecord?.value
             else -> value ?: existingRecord?.value
         }
-        val newCompletedState = if (task?.taskType == "NUMBER") {
+        val newCompletedState = if (task?.taskType == "NUMBER" || task?.taskType == "TIMER") {
             val candidate = CheckInRecord(
                 id = existingRecord?.id ?: 0,
                 taskId = taskId,
                 date = date,
                 value = newValue,
                 note = existingRecord?.note,
+                photoPath = photoPath ?: existingRecord?.photoPath,
                 completedAt = nowMillis,
                 isCompleted = false
             )
@@ -44,6 +46,7 @@ object CheckInLogic {
             date = date,
             value = newValue,
             note = existingRecord?.note,
+            photoPath = photoPath ?: existingRecord?.photoPath,
             completedAt = if (newCompletedState) nowMillis else 0L,
             isCompleted = newCompletedState
         )

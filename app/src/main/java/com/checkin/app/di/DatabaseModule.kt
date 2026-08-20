@@ -3,10 +3,12 @@ package com.checkin.app.di
 import android.content.Context
 import androidx.room.Room
 import com.checkin.app.data.database.AppDatabase
+import com.checkin.app.data.database.dao.BodyMetricDao
 import com.checkin.app.data.database.dao.CheckInRecordDao
 import com.checkin.app.data.database.dao.DailyTaskDao
 import com.checkin.app.data.database.dao.PlanTemplateDao
 import com.checkin.app.data.database.dao.ReminderSettingDao
+import com.checkin.app.data.database.dao.TrainingGoalDao
 import com.checkin.app.data.database.dao.WeeklySummaryDao
 import dagger.Module
 import dagger.Provides
@@ -29,7 +31,13 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "checkin_database"
-        ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
+        ).addMigrations(
+            AppDatabase.MIGRATION_1_2,
+            AppDatabase.MIGRATION_2_3,
+            AppDatabase.MIGRATION_3_4,
+            AppDatabase.MIGRATION_4_5,
+            AppDatabase.MIGRATION_5_6
+        ).build()
     }
 
     @Provides
@@ -55,5 +63,15 @@ object DatabaseModule {
     @Provides
     fun provideReminderSettingDao(database: AppDatabase): ReminderSettingDao {
         return database.reminderSettingDao()
+    }
+
+    @Provides
+    fun provideTrainingGoalDao(database: AppDatabase): TrainingGoalDao {
+        return database.trainingGoalDao()
+    }
+
+    @Provides
+    fun provideBodyMetricDao(database: AppDatabase): BodyMetricDao {
+        return database.bodyMetricDao()
     }
 }

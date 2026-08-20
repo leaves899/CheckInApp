@@ -21,6 +21,27 @@ class StatsCalculatorTest {
     }
 
     @Test
+    fun `timer task completion uses target semantics`() {
+        val task = task(id = 7, type = "TIMER", target = 60)
+        val below = record(task.id, "2024-01-01", 30, false)
+        val reached = record(task.id, "2024-01-01", 60, true)
+
+        assertFalse(StatsCalculator.isTaskCompleted(task, below))
+        assertTrue(StatsCalculator.isTaskCompleted(task, reached))
+        assertEquals(0.5f, StatsCalculator.progress(task, below), 0.001f)
+        assertEquals(1f, StatsCalculator.progress(task, reached), 0.001f)
+    }
+
+    @Test
+    fun `timer progress clamps at one and treats value above target as complete`() {
+        val task = task(id = 8, type = "TIMER", target = 60)
+        val over = record(task.id, "2024-01-01", 90, true)
+
+        assertTrue(StatsCalculator.isTaskCompleted(task, over))
+        assertEquals(1f, StatsCalculator.progress(task, over), 0.001f)
+    }
+
+    @Test
     fun `daily summary counts scheduled tasks rather than existing records`() {
         val tasks = mapOf(
             1 to listOf(task(id = 1, type = "CHECKBOX"), task(id = 2, type = "CHECKBOX"))
@@ -107,6 +128,29 @@ class StatsCalculatorTest {
             records = records
         )
         assertEquals(3, streak)
+    }
+
+    @Test
+    fun `best streak finds historical run when today is incomplete`() {
+        val tasks = mapOf(
+            1 to listOf(task(id = 1)),
+            2 to listOf(task(id = 2)),
+            3 to listOf(task(id = 3)),
+            4 to listOf(task(id = 4))
+        )
+        val records = listOf(
+            record(1, "2024-01-01", null, true),
+            record(2, "2024-01-02", null, true),
+            record(3, "2024-01-03", null, false)
+        )
+
+        val best = StatsCalculator.calculateBestStreak(
+            today = LocalDate.of(2024, 1, 4),
+            tasksByDay = tasks,
+            records = records
+        )
+
+        assertEquals(2, best)
     }
 
     private fun task(id: Long, type: String = "CHECKBOX", target: Int? = null) = DailyTask(

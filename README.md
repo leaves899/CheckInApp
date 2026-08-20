@@ -1,4 +1,4 @@
-# CheckInApp（打卡助手）v1.0.1
+# CheckInApp（打卡助手）v3.0.0
 
 纯本地数据的 Android 健身打卡应用：用 Markdown 管理周训练计划，支持每日勾选/数值打卡、进度环、统计、本地提醒与 JSON 备份恢复。
 
@@ -7,7 +7,7 @@
 - Kotlin + Jetpack Compose (Material 3)
 - Room + Hilt + Coroutines / Flow
 - minSdk 26 / targetSdk 34
-- versionName `1.0.1` / versionCode `2`
+- versionName `3.0.0` / versionCode `10`
 
 ## 环境要求
 
@@ -33,7 +33,7 @@
 ### 本地 release（debug 签名）vs 商店正式包
 
 - **内测 / 本地交付**：直接 `assembleRelease`，得到 debug 签名的 release 变体 APK，可安装到已允许未知来源/调试设备。**不是** Google Play 上架包。
-- **正式商店签名包**：在本机或 CI 注入生产 keystore（`storeFile` / 密码等），在 `app/build.gradle.kts` 增加独立 `signingConfigs.create("release")` 并绑定到 `buildTypes.release`。**永远不要**把 keystore、密码或 `local.properties` 提交进 Git。
+- **正式商店签名包**：`app/build.gradle.kts` 会读取环境变量 `RELEASE_KEYSTORE_PATH` / `RELEASE_KEYSTORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`——全部提供且 keystore 存在时自动用生产签名，否则回退 debug 签名。**永远不要**把 keystore、密码或 `local.properties` 提交进 Git；CI 可用 secrets（`ANDROID_KEYSTORE_BASE64` 等）注入，详见 [docs/release-checklist.md](docs/release-checklist.md)。
 
 Unix / macOS：
 
@@ -56,8 +56,8 @@ GitHub Actions：`.github/workflows/android-ci.yml` 在 `push` / `pull_request` 
 | 字段 | 值 |
 |------|-----|
 | applicationId | `com.checkin.app` |
-| versionName | `1.0.1` |
-| versionCode | `2` |
+| versionName | `3.0.0` |
+| versionCode | `10` |
 | 启动名 | 打卡助手 |
 
 ## 项目结构（简）

@@ -176,8 +176,8 @@ class MarkdownParserTest {
     }
 
     @Test
-    fun `parse should identify number task type with unit`() {
-        // Given
+    fun `parse keeps checkbox type when completion column is checkbox with number note`() {
+        // Given - 完成列是勾选框，备注列带数值提示 → 仍为勾选任务
         val markdown = """
             | 星期 | 训练内容 | 完成 ✅ | 备注/成绩 |
             |------|----------|--------|------------|
@@ -190,7 +190,7 @@ class MarkdownParserTest {
         // Then
         val task = result[1]?.first()
         assertNotNull(task)
-        assertEquals("NUMBER", task?.taskType)
+        assertEquals("CHECKBOX", task?.taskType)
         assertEquals("个", task?.unit)
     }
 
@@ -285,8 +285,8 @@ class MarkdownParserTest {
     // ==================== 单位解析测试 ====================
 
     @Test
-    fun `parse should identify km unit`() {
-        // Given
+    fun `parse keeps checkbox type when completion column is checkbox with km note`() {
+        // Given - 完成列是勾选框，备注列带距离提示 → 仍为勾选任务
         val markdown = """
             | 星期 | 训练内容 | 完成 ✅ | 备注/成绩 |
             |------|----------|--------|------------|
@@ -299,13 +299,53 @@ class MarkdownParserTest {
         // Then
         val task = result[2]?.first()
         assertNotNull(task)
-        assertEquals("NUMBER", task?.taskType)
+        assertEquals("CHECKBOX", task?.taskType)
         assertEquals("km", task?.unit)
     }
 
     @Test
-    fun `parse should identify seconds unit`() {
+    fun `parse should identify seconds unit as timer`() {
         // Given
+        val markdown = """
+            | 星期 | 训练内容 | 完成 ✅ | 备注/成绩 |
+            |------|----------|--------|------------|
+            | 周三 | 平板支撑 | ___秒 | 目标：60 |
+        """.trimIndent()
+
+        // When
+        val result = parser.parse(markdown)
+
+        // Then
+        val task = result[3]?.first()
+        assertNotNull(task)
+        assertEquals("TIMER", task?.taskType)
+        assertEquals("秒", task?.unit)
+        assertEquals(60, task?.targetValue)
+    }
+
+    @Test
+    fun `parse should identify minutes unit as timer`() {
+        // Given
+        val markdown = """
+            | 星期 | 训练内容 | 完成 ✅ | 备注/成绩 |
+            |------|----------|--------|------------|
+            | 周四 | 跑步 | ___分钟 | 目标：30 |
+        """.trimIndent()
+
+        // When
+        val result = parser.parse(markdown)
+
+        // Then
+        val task = result[4]?.first()
+        assertNotNull(task)
+        assertEquals("TIMER", task?.taskType)
+        assertEquals("分钟", task?.unit)
+        assertEquals(30, task?.targetValue)
+    }
+
+    @Test
+    fun `parse keeps checkbox when completion column is checkbox with time note`() {
+        // Given - 完成列是勾选框，备注列带时间单位 → 仍为勾选任务
         val markdown = """
             | 星期 | 训练内容 | 完成 ✅ | 备注/成绩 |
             |------|----------|--------|------------|
@@ -318,27 +358,51 @@ class MarkdownParserTest {
         // Then
         val task = result[3]?.first()
         assertNotNull(task)
-        assertEquals("NUMBER", task?.taskType)
+        assertEquals("CHECKBOX", task?.taskType)
         assertEquals("秒", task?.unit)
     }
 
     @Test
-    fun `parse should identify minutes unit`() {
-        // Given
+    fun `parse identifies timer for hours min and hour units`() {
+        // Given - 各时间单位均解析为 TIMER
         val markdown = """
-            | 星期 | 训练内容 | 完成 ✅ | 备注/成绩 |
-            |------|----------|--------|------------|
-            | 周四 | 跑步 | □ | 时长___分钟 |
+            | 星期 | 训练内容 | 完成 | 备注 |
+            |------|----------|------|------|
+            | 周一 | 拉伸 | ___小时 | 目标：1 |
+            | 周二 | 慢跑 | ___min | 目标：30 |
+            | 周三 | 骑行 | ___hour | 目标：1 |
         """.trimIndent()
 
         // When
         val result = parser.parse(markdown)
 
         // Then
-        val task = result[4]?.first()
-        assertNotNull(task)
-        assertEquals("NUMBER", task?.taskType)
-        assertEquals("分钟", task?.unit)
+        assertEquals("TIMER", result[1]!!.first().taskType)
+        assertEquals("小时", result[1]!!.first().unit)
+        assertEquals("TIMER", result[2]!!.first().taskType)
+        assertEquals("min", result[2]!!.first().unit)
+        assertEquals("TIMER", result[3]!!.first().taskType)
+        assertEquals("hour", result[3]!!.first().unit)
+    }
+
+    @Test
+    fun `parse identifies custom units as number`() {
+        // Given - 自定义非时间单位仍是 NUMBER 数值任务
+        val markdown = """
+            | 星期 | 训练内容 | 完成 | 备注 |
+            |------|----------|------|------|
+            | 周一 | 深蹲 | ___组 | 目标：5 |
+            | 周二 | 跳绳 | ___圈 | 目标：100 |
+        """.trimIndent()
+
+        // When
+        val result = parser.parse(markdown)
+
+        // Then
+        assertEquals("NUMBER", result[1]!!.first().taskType)
+        assertEquals("组", result[1]!!.first().unit)
+        assertEquals("NUMBER", result[2]!!.first().taskType)
+        assertEquals("圈", result[2]!!.first().unit)
     }
 
     @Test

@@ -40,7 +40,7 @@ object TemplateEditorValidator {
         if (flat.isEmpty()) {
             return ValidationResult(false, "Markdown中没有可识别的任务", parsedTasks = tasksByDay)
         }
-        if (flat.any { it.taskType == "NUMBER" && it.targetValue == null }) {
+        if (flat.any { it.taskType in setOf("NUMBER", "TIMER") && it.targetValue == null }) {
             return ValidationResult(
                 false,
                 "数字任务必须填写目标，例如：目标：20",
@@ -48,7 +48,7 @@ object TemplateEditorValidator {
                 parsedTasks = tasksByDay
             )
         }
-        if (flat.any { it.taskType == "NUMBER" && (it.targetValue ?: 0) <= 0 }) {
+        if (flat.any { it.taskType in setOf("NUMBER", "TIMER") && (it.targetValue ?: 0) <= 0 }) {
             return ValidationResult(
                 false,
                 "数字任务目标必须大于0",

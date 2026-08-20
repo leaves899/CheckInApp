@@ -53,6 +53,9 @@ interface PlanTemplateDao {
     @Query("UPDATE plan_templates SET isActive = 1 WHERE id = :id")
     suspend fun activate(id: Long)
 
+    @Query("UPDATE plan_templates SET isActive = 0 WHERE id = :id")
+    suspend fun deactivate(id: Long)
+
     @Query("DELETE FROM plan_templates")
     suspend fun deleteAll()
 }

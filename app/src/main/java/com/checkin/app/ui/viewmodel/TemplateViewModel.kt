@@ -5,29 +5,47 @@ import androidx.lifecycle.viewModelScope
 import com.checkin.app.data.initializer.DefaultTemplateInitializer
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.prefs.RotationRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.parser.MarkdownParser
+import com.checkin.app.domain.plan.DayRotationCalculator
 import com.checkin.app.domain.template.TemplateEditorValidator
+import com.checkin.app.domain.template.TemplateImportParser
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * 模板视图模型
  * 管理训练计划模板的创建、编辑、删除与编辑器校验状态
+ *
+ * 编辑器输入防抖：文本内容/名称/描述立即更新（文本框绑定、脏标记即时），
+ * 而耗时的 Markdown 解析校验（canSave / 校验信息 / 预览任务）在输入停顿
+ * [EDITOR_DEBOUNCE_MILLIS] 毫秒后才执行，避免每个按键都触发整表解析。
  */
 @HiltViewModel
 class TemplateViewModel @Inject constructor(
     private val templateRepository: TemplateRepository,
     private val markdownParser: MarkdownParser,
-    private val defaultTemplateInitializer: DefaultTemplateInitializer
+    private val defaultTemplateInitializer: DefaultTemplateInitializer,
+    private val rotationRepository: RotationRepository
 ) : ViewModel() {
+
+    companion object {
+        /** 编辑器校验防抖窗口（毫秒）。 */
+        const val EDITOR_DEBOUNCE_MILLIS = 300L
+    }
 
     private val _templates = MutableStateFlow<List<PlanTemplate>>(emptyList())
     val templates: StateFlow<List<PlanTemplate>> = _templates.asStateFlow()
+
+    /** 循环计划：模板 id → 生效星期（null = 每天生效）。 */
+    private val _rotationConfig = MutableStateFlow<Map<Long, Set<Int>?>>(emptyMap())
+    val rotationConfig: StateFlow<Map<Long, Set<Int>?>> = _rotationConfig.asStateFlow()
 
     private val _currentTemplate = MutableStateFlow<PlanTemplate?>(null)
     val currentTemplate: StateFlow<PlanTemplate?> = _currentTemplate.asStateFlow()
@@ -74,6 +92,17 @@ class TemplateViewModel @Inject constructor(
     private var baselineDescription: String = ""
     private var baselineMarkdown: String = ""
 
+    /** 每次编辑器输入自增；配合 [debounce] 实现校验防抖。 */
+    private val editorInputSignal = MutableStateFlow(0L)
+
+    init {
+        viewModelScope.launch {
+            editorInputSignal
+                .debounce(EDITOR_DEBOUNCE_MILLIS)
+                .collect { runValidation() }
+        }
+    }
+
     fun loadTemplates() {
         if (templatesLoaded) return
         templatesLoaded = true
@@ -81,6 +110,24 @@ class TemplateViewModel @Inject constructor(
             templateRepository.getAllTemplates().collect { templates ->
                 _templates.value = templates
             }
+            rotationRepository.config.collect { configText ->
+                _rotationConfig.value = DayRotationCalculator.parseConfig(configText)
+            }
+        }
+    }
+
+    /** 设置模板的生效星期（空集 = 每天生效）；保存到轮换配置。 */
+    fun setTemplateDays(templateId: Long, days: Set<Int>) {
+        viewModelScope.launch {
+            val updated = _rotationConfig.value.toMutableMap().apply {
+                if (days.isEmpty()) {
+                    remove(templateId)
+                } else {
+                    this[templateId] = days
+                }
+            }
+            _rotationConfig.value = updated
+            rotationRepository.saveConfig(DayRotationCalculator.formatConfig(updated))
         }
     }
 
@@ -130,7 +177,21 @@ class TemplateViewModel @Inject constructor(
                 _isLoading.value = true
                 templateRepository.activateTemplate(template.id)
             } catch (e: Exception) {
-                _error.value = "切换模板失败: ${e.message}"
+                _error.value = "启用模板失败: " + e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    /** 停用模板（多模板并行：不影响其他已启用模板）。 */
+    fun deactivateTemplate(template: PlanTemplate) {
+        viewModelScope.launch {
+            try {
+                _isLoading.value = true
+                templateRepository.deactivateTemplate(template.id)
+            } catch (e: Exception) {
+                _error.value = "停用模板失败: " + e.message
             } finally {
                 _isLoading.value = false
             }
@@ -179,12 +240,14 @@ class TemplateViewModel @Inject constructor(
 
     fun updateEditorName(name: String) {
         _editorName.value = name
-        recomputeEditorState()
+        updateDirtyImmediately()
+        editorInputSignal.value += 1
     }
 
     fun updateEditorDescription(description: String) {
         _editorDescription.value = description
-        recomputeEditorState()
+        updateDirtyImmediately()
+        editorInputSignal.value += 1
     }
 
     fun updateEditorMarkdown(markdown: String) {
@@ -203,7 +266,8 @@ class TemplateViewModel @Inject constructor(
                 _editorDescription.value = description
             }
         }
-        recomputeEditorState()
+        updateDirtyImmediately()
+        editorInputSignal.value += 1
     }
 
     fun previewCurrentMarkdown() {
@@ -211,7 +275,8 @@ class TemplateViewModel @Inject constructor(
         recomputeEditorState()
     }
 
-    private fun recomputeEditorState() {
+    /** 立即重算脏标记（廉价，支撑返回确认对话框）。 */
+    private fun updateDirtyImmediately() {
         _isDirty.value = TemplateEditorValidator.isDirty(
             baselineName = baselineName,
             baselineDescription = baselineDescription,
@@ -220,6 +285,10 @@ class TemplateViewModel @Inject constructor(
             description = _editorDescription.value,
             markdown = _editorMarkdown.value
         )
+    }
+
+    /** 重算校验状态（canSave / 校验信息 / 预览任务），含 Markdown 解析。 */
+    private fun runValidation() {
         val result = TemplateEditorValidator.validate(
             name = _editorName.value,
             markdown = _editorMarkdown.value,
@@ -232,6 +301,11 @@ class TemplateViewModel @Inject constructor(
         } else if (_editorMarkdown.value.isBlank()) {
             _parsedTasks.value = emptyMap()
         }
+    }
+
+    private fun recomputeEditorState() {
+        updateDirtyImmediately()
+        runValidation()
     }
 
     fun saveFromEditor() {
@@ -294,11 +368,48 @@ class TemplateViewModel @Inject constructor(
                 _isDirty.value = false
                 _saveSuccess.value = true
             } catch (e: Exception) {
-                _error.value = "保存失败: ${e.message}"
+                _error.value = "保存失败: " + e.message
             } finally {
                 _isLoading.value = false
             }
         }
+    }
+
+    /**
+     * 从外部 Markdown 文本导入模板（不自动激活，用户可自行启用）。
+     * @return true 表示解析成功并开始导入；内容无法识别时返回 false。
+     */
+    fun importTemplateFromText(text: String): Boolean {
+        val parsed = TemplateImportParser.parse(text, markdownParser)
+        if (parsed == null) {
+            _error.value = "无法识别模板内容（缺少任务表格）"
+            return false
+        }
+        viewModelScope.launch {
+            try {
+                _isLoading.value = true
+                _error.value = null
+                val template = PlanTemplate(
+                    name = parsed.name,
+                    description = parsed.description,
+                    markdownContent = parsed.markdown,
+                    createdAt = System.currentTimeMillis(),
+                    isActive = false
+                )
+                val templateId = templateRepository.insertTemplate(template)
+                val tasks = markdownParser.parse(parsed.markdown)
+                    .values
+                    .flatten()
+                    .map { task -> task.copy(templateId = templateId) }
+                templateRepository.insertAllTasks(tasks)
+                _saveSuccess.value = true
+            } catch (e: Exception) {
+                _error.value = "导入失败: " + e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+        return true
     }
 
     fun resetSaveSuccess() {

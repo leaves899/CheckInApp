@@ -12,7 +12,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.checkin.app.R
 import com.checkin.app.ui.theme.AppColors
 
 /**
@@ -33,7 +35,7 @@ fun BottomNavBar(
         // 今日
         NavigationBarItem(
             icon = { Icon(Icons.Default.Home, contentDescription = null) },
-            label = { Text("今日") },
+            label = { Text(stringResource(R.string.nav_home)) },
             selected = currentRoute == "home",
             onClick = { onNavigate("home") },
             colors = NavigationBarItemDefaults.colors(
@@ -48,7 +50,7 @@ fun BottomNavBar(
         // 统计
         NavigationBarItem(
             icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-            label = { Text("统计") },
+            label = { Text(stringResource(R.string.nav_stats)) },
             selected = currentRoute == "stats",
             onClick = { onNavigate("stats") },
             colors = NavigationBarItemDefaults.colors(
@@ -63,7 +65,7 @@ fun BottomNavBar(
         // 模板
         NavigationBarItem(
             icon = { Icon(Icons.Default.Description, contentDescription = null) },
-            label = { Text("模板") },
+            label = { Text(stringResource(R.string.nav_templates)) },
             selected = currentRoute == "templates",
             onClick = { onNavigate("templates") },
             colors = NavigationBarItemDefaults.colors(
@@ -78,7 +80,7 @@ fun BottomNavBar(
         // 设置
         NavigationBarItem(
             icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            label = { Text("设置") },
+            label = { Text(stringResource(R.string.nav_settings)) },
             selected = currentRoute == "settings",
             onClick = { onNavigate("settings") },
             colors = NavigationBarItemDefaults.colors(

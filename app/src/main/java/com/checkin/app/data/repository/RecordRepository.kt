@@ -53,6 +53,9 @@ class RecordRepository @Inject constructor(
         return recordDao.getRecordsByTask(taskId)
     }
 
+    /** 一次性获取全部记录（成就/统计聚合使用）。 */
+    suspend fun getAllRecordsOnce(): List<CheckInRecord> = recordDao.getAllRecordsOnce()
+
     /**
      * 插入打卡记录
      */

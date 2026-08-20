@@ -295,7 +295,7 @@ class MarkdownParser @Inject constructor() {
             taskName = cleanName,
             taskType = taskType,
             unit = unit,
-            targetValue = if (taskType == "NUMBER") targetValue else null,
+            targetValue = if (taskType == "NUMBER" || taskType == "TIMER") targetValue else null,
             category = category
         )
     }
@@ -306,15 +306,20 @@ class MarkdownParser @Inject constructor() {
         return match?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }
     }
 
+    private val timeUnitPattern = Regex("___\\s*(?:秒|分钟|分|小时|时|min|hour)")
+
     /**
      * 解析任务类型
      * @param note 备注内容
-     * @return 任务类型（CHECKBOX/NUMBER）
+     * @return 任务类型（CHECKBOX/NUMBER/TIMER）
+     * 时间单位（秒/分钟/小时等）的数值输入解析为 TIMER 计时任务，
+     * 其余数值输入（含自定义单位）解析为 NUMBER。
      */
     private fun parseTaskType(note: String): String {
         return when {
-            note.contains("___") -> "NUMBER"
             note.contains("□") -> "CHECKBOX"
+            note.contains("___") && timeUnitPattern.containsMatchIn(note) -> "TIMER"
+            note.contains("___") -> "NUMBER"
             note.contains("完成") -> "NUMBER"
             else -> "CHECKBOX"
         }
@@ -323,7 +328,7 @@ class MarkdownParser @Inject constructor() {
     /**
      * 解析单位
      * @param note 备注内容
-     * @return 单位（个/km/秒等），无单位返回null
+     * @return 单位（个/km/秒/分钟/自定义等），无单位返回null
      */
     private fun parseUnit(note: String): String? {
         val patterns = listOf(
@@ -339,6 +344,12 @@ class MarkdownParser @Inject constructor() {
             if (note.contains(pattern)) {
                 return unit
             }
+        }
+
+        // 自定义单位：___ 后跟中文字符或字母（如 ___组、___圈）
+        val customMatch = Regex("___([\\u4e00-\\u9fa5A-Za-z]+)").find(note)
+        if (customMatch != null) {
+            return customMatch.groupValues[1]
         }
 
         return null

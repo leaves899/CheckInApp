@@ -33,6 +33,18 @@ class CheckInLogicTest {
         description = null
     )
 
+    private fun timer(id: Long = 3L, target: Int = 60) = DailyTask(
+        id = id,
+        templateId = 1L,
+        dayOfWeek = 1,
+        taskName = "平板支撑",
+        taskType = "TIMER",
+        unit = "秒",
+        targetValue = target,
+        sortOrder = 0,
+        description = null
+    )
+
     @Test
     fun checkbox_createsCompletedRecord() {
         val record = CheckInLogic.buildRecord(
@@ -102,5 +114,117 @@ class CheckInLogicTest {
         )
         assertTrue(record.isCompleted)
         assertEquals(3000L, record.completedAt)
+    }
+
+    @Test
+    fun timer_incompleteBelowTarget() {
+        val record = CheckInLogic.buildRecord(
+            task = timer(target = 60),
+            taskId = 3L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = 30,
+            isCompleted = null,
+            nowMillis = 3000L
+        )
+        assertEquals(30, record.value)
+        assertFalse(record.isCompleted)
+        assertEquals(0L, record.completedAt)
+    }
+
+    @Test
+    fun timer_completeAtOrAboveTarget() {
+        val record = CheckInLogic.buildRecord(
+            task = timer(target = 60),
+            taskId = 3L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = 60,
+            isCompleted = null,
+            nowMillis = 3000L
+        )
+        assertTrue(record.isCompleted)
+        assertEquals(3000L, record.completedAt)
+        assertEquals(60, record.value)
+    }
+
+    @Test
+    fun timer_overTargetStillCompletes() {
+        val record = CheckInLogic.buildRecord(
+            task = timer(target = 60),
+            taskId = 3L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = 75,
+            isCompleted = null,
+            nowMillis = 4000L
+        )
+        assertTrue(record.isCompleted)
+        assertEquals(75, record.value)
+    }
+
+    @Test
+    fun photoPath_newPhotoApplied() {
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = null,
+            value = null,
+            isCompleted = true,
+            nowMillis = 1000L,
+            photoPath = "/data/checkin_photos/photo.jpg"
+        )
+        assertEquals("/data/checkin_photos/photo.jpg", record.photoPath)
+    }
+
+    @Test
+    fun photoPath_preservedWhenNotProvided() {
+        val existing = CheckInRecord(
+            id = 5L,
+            taskId = 1L,
+            date = "2024-06-03",
+            value = null,
+            note = "今天状态不错",
+            photoPath = "/data/checkin_photos/old.jpg",
+            completedAt = 1L,
+            isCompleted = true
+        )
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = existing,
+            value = null,
+            isCompleted = null,
+            nowMillis = 2000L
+        )
+        assertEquals("/data/checkin_photos/old.jpg", record.photoPath)
+        assertEquals("今天状态不错", record.note)
+    }
+
+    @Test
+    fun photoPath_replacedWhenProvided() {
+        val existing = CheckInRecord(
+            id = 5L,
+            taskId = 1L,
+            date = "2024-06-03",
+            value = null,
+            note = null,
+            photoPath = "/data/checkin_photos/old.jpg",
+            completedAt = 1L,
+            isCompleted = true
+        )
+        val record = CheckInLogic.buildRecord(
+            task = checkbox(),
+            taskId = 1L,
+            date = "2024-06-03",
+            existingRecord = existing,
+            value = null,
+            isCompleted = null,
+            nowMillis = 2000L,
+            photoPath = "/data/checkin_photos/new.jpg"
+        )
+        assertEquals("/data/checkin_photos/new.jpg", record.photoPath)
     }
 }

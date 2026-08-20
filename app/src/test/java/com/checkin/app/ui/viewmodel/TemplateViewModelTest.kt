@@ -3,6 +3,7 @@ package com.checkin.app.ui.viewmodel
 import com.checkin.app.data.initializer.DefaultTemplateInitializer
 import com.checkin.app.data.model.DailyTask
 import com.checkin.app.data.model.PlanTemplate
+import com.checkin.app.data.prefs.RotationRepository
 import com.checkin.app.data.repository.TemplateRepository
 import com.checkin.app.domain.parser.MarkdownParser
 import io.mockk.coEvery
@@ -13,8 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -32,6 +35,7 @@ class TemplateViewModelTest {
     private lateinit var templateRepository: TemplateRepository
     private lateinit var markdownParser: MarkdownParser
     private lateinit var defaultTemplateInitializer: DefaultTemplateInitializer
+    private lateinit var rotationRepository: RotationRepository
 
     private val testDispatcher = StandardTestDispatcher()
     private val realParser = MarkdownParser()
@@ -57,7 +61,9 @@ class TemplateViewModelTest {
         templateRepository = mockk(relaxed = true)
         markdownParser = realParser
         defaultTemplateInitializer = mockk(relaxed = true)
-        viewModel = TemplateViewModel(templateRepository, markdownParser, defaultTemplateInitializer)
+        rotationRepository = mockk(relaxed = true)
+        every { rotationRepository.config } returns flowOf("")
+        viewModel = TemplateViewModel(templateRepository, markdownParser, defaultTemplateInitializer, rotationRepository)
     }
 
     @After
@@ -84,17 +90,20 @@ class TemplateViewModelTest {
     }
 
     @Test
-    fun editor_marksDirtyAndCanSaveWhenValid() {
+    fun editor_marksDirtyAndCanSaveWhenValid() = runTest {
         viewModel.initNewTemplate()
         viewModel.updateEditorName("计划")
         viewModel.updateEditorMarkdown(validMarkdown)
+        // 脏标记即时更新；校验（canSave）在防抖窗口后生效
         assertTrue(viewModel.isDirty.value)
+        advanceTimeBy(TemplateViewModel.EDITOR_DEBOUNCE_MILLIS)
+        advanceUntilIdle()
         assertTrue(viewModel.canSave.value)
         assertTrue(viewModel.validationMessage.value.contains("可保存"))
     }
 
     @Test
-    fun editor_blocksSaveWithoutTargetOnNumberTask() {
+    fun editor_blocksSaveWithoutTargetOnNumberTask() = runTest {
         viewModel.initNewTemplate()
         viewModel.updateEditorName("计划")
         viewModel.updateEditorMarkdown(
@@ -104,8 +113,131 @@ class TemplateViewModelTest {
             | 周一 | 俯卧撑 | ___个 | |
             """.trimIndent()
         )
+        advanceTimeBy(TemplateViewModel.EDITOR_DEBOUNCE_MILLIS)
+        advanceUntilIdle()
         assertFalse(viewModel.canSave.value)
         assertTrue(viewModel.validationMessage.value.contains("目标"))
+    }
+
+    @Test
+    fun isDirty_updatesImmediatelyWithoutDebounce() {
+        viewModel.initNewTemplate()
+        assertFalse(viewModel.isDirty.value)
+        viewModel.updateEditorName("计划")
+        // 不推进虚拟时间，脏标记也必须已更新（支撑返回确认对话框）
+        assertTrue(viewModel.isDirty.value)
+    }
+
+    @Test
+    fun rapidEdits_validateOnlyOnceAfterDebounceWindow() = runTest {
+        viewModel.initNewTemplate()
+        viewModel.updateEditorName("计划")
+        // 防抖窗口内连续输入多次
+        repeat(5) { index ->
+            viewModel.updateEditorMarkdown(
+                validMarkdown + "\n| 周二 | 修改$index | □ | |"
+            )
+        }
+        // 窗口未到：校验仍是初始状态（runCurrent 不推进虚拟时间）
+        advanceTimeBy(TemplateViewModel.EDITOR_DEBOUNCE_MILLIS - 1)
+        runCurrent()
+        assertFalse(viewModel.canSave.value)
+        assertFalse(viewModel.validationMessage.value.contains("可保存"))
+
+        // 窗口结束：校验反映最后一次输入
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(viewModel.canSave.value)
+        assertTrue(viewModel.validationMessage.value.contains("可保存"))
+    }
+
+    @Test
+    fun markdownText_updatesImmediately_whileValidationLags() = runTest {
+        viewModel.initNewTemplate()
+        viewModel.updateEditorName("计划")
+        val edited = validMarkdown + "\n| 周三 | 跑步 | □ | |"
+        viewModel.updateEditorMarkdown(edited)
+        // 文本框内容立即可用
+        assertEquals(edited, viewModel.editorMarkdown.value)
+        // 校验滞后于输入
+        assertFalse(viewModel.canSave.value)
+        advanceTimeBy(TemplateViewModel.EDITOR_DEBOUNCE_MILLIS)
+        advanceUntilIdle()
+        assertTrue(viewModel.canSave.value)
+    }
+
+
+
+    @Test
+    fun setTemplateDays_savesRotationConfig() = runTest {
+        coEvery { rotationRepository.saveConfig(any()) } returns Unit
+
+        viewModel.setTemplateDays(1L, setOf(1, 3, 5))
+        advanceUntilIdle()
+
+        coVerify { rotationRepository.saveConfig("1:1,3,5") }
+        assertEquals(setOf(1, 3, 5), viewModel.rotationConfig.value[1L])
+    }
+
+    @Test
+    fun setTemplateDays_emptyDaysRemovesEntry() = runTest {
+        coEvery { rotationRepository.saveConfig(any()) } returns Unit
+
+        viewModel.setTemplateDays(1L, setOf(1))
+        advanceUntilIdle()
+        viewModel.setTemplateDays(1L, emptySet())
+        advanceUntilIdle()
+
+        assertTrue(viewModel.rotationConfig.value[1L] == null)
+        coVerify { rotationRepository.saveConfig("") }
+    }
+
+    @Test
+    fun deactivateTemplate_callsRepository() = runTest {
+        coEvery { templateRepository.deactivateTemplate(1L) } returns Unit
+
+        viewModel.deactivateTemplate(sampleTemplate)
+        advanceUntilIdle()
+
+        coVerify { templateRepository.deactivateTemplate(1L) }
+    }
+
+
+    @Test
+    fun importTemplateFromText_createsInactiveTemplateWithTasks() = runTest {
+        val markdown = """
+            # 导入计划
+
+            | 星期 | 训练内容 | 完成 |
+            |------|----------|------|
+            | 周一 | 深蹲 | □ |
+        """.trimIndent()
+        coEvery { templateRepository.insertTemplate(any()) } returns 42L
+        coEvery { templateRepository.insertAllTasks(any()) } returns Unit
+
+        val ok = viewModel.importTemplateFromText(markdown)
+        advanceUntilIdle()
+
+        assertTrue(ok)
+        coVerify {
+            templateRepository.insertTemplate(match {
+                it.name == "导入计划" && !it.isActive
+            })
+        }
+        coVerify {
+            templateRepository.insertAllTasks(match { tasks ->
+                tasks.isNotEmpty() && tasks.all { it.templateId == 42L }
+            })
+        }
+    }
+
+    @Test
+    fun importTemplateFromText_rejectsUnrecognizableContent() = runTest {
+        val ok = viewModel.importTemplateFromText("随便一段文字")
+
+        assertTrue(!ok)
+        assertEquals("无法识别模板内容（缺少任务表格）", viewModel.error.value)
+        coVerify(exactly = 0) { templateRepository.insertTemplate(any()) }
     }
 
     @Test

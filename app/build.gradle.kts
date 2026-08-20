@@ -13,8 +13,8 @@ android {
         applicationId = "com.checkin.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 10
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -22,10 +22,30 @@ android {
         }
     }
 
-    // Local/dev release installs: sign with the debug keystore when no production
-    // signingConfig is supplied. Never commit production keystores or passwords.
+    // Release signing: use a production keystore when supplied via environment
+    // variables (local release machine or CI secrets); otherwise fall back to
+    // the debug keystore for internal builds. Keystores/passwords are NEVER
+    // committed; see docs/release-checklist.md for how to configure this.
+    val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+    val releaseKeystorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+    val hasProductionSigning = !releaseKeystorePath.isNullOrBlank() &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        file(releaseKeystorePath).isFile
+
     signingConfigs {
         getByName("debug")
+        if (hasProductionSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -34,7 +54,11 @@ android {
             // is present so enabling minify later only requires flipping this flag.
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasProductionSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -57,6 +81,27 @@ android {
 
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.8"
+    }
+
+    testOptions {
+        unitTests {
+            // Compose UI 测试（Robolectric）需要合并后的 Android resources/manifest
+            isIncludeAndroidResources = true
+            // Robolectric fetches android-all jars at test runtime through its
+            // own HttpURLConnection (env proxy vars are not read), so the local
+            // proxy is passed as JVM system properties. CI has direct internet
+            // access and no local proxy, so the args are skipped there.
+            all {
+                if (System.getenv("GITHUB_ACTIONS") != "true") {
+                    it.jvmArgs(
+                        "-Dhttp.proxyHost=127.0.0.1",
+                        "-Dhttp.proxyPort=7897",
+                        "-Dhttps.proxyHost=127.0.0.1",
+                        "-Dhttps.proxyPort=7897"
+                    )
+                }
+            }
+        }
     }
 
     packaging {
@@ -106,6 +151,12 @@ dependencies {
 
     // Core KTX
     implementation("androidx.core:core-ktx:1.12.0")
+implementation("com.google.zxing:core:3.5.3")
+
+    // Vico charts (statistics visualization); 1.15.x keeps androidx.core 1.13
+    // and kotlin-stdlib 2.0 metadata, both consumable on compileSdk 34 / Kotlin 1.9
+    implementation("com.patrykandpatrick.vico:compose:1.15.0")
+    implementation("com.patrykandpatrick.vico:compose-m3:1.15.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
@@ -115,6 +166,15 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-reflect:1.9.22")
     // Real org.json for JVM unit tests (Android framework stubs are incomplete)
     testImplementation("org.json:json:20240303")
+    // Robolectric: provides the real Android framework (incl. SQLite) on the
+    // JVM so Room in-memory databases can back BackupService transaction tests
+    // without an emulator. 4.13+ supports the JDK 21 toolchain in use here.
+    // The android-all jar it needs at runtime is pre-seeded in ~/.m2/repository
+    // (org.robolectric:android-all-instrumented:14-robolectric-10818077-i6).
+    testImplementation("org.robolectric:robolectric:4.13")
+    // Compose UI 测试（Robolectric 在 JVM 上运行，无需模拟器）
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
     androidTestImplementation(composeBom)
